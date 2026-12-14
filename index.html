@@ -11,10 +11,20 @@
   </script>
   <title>Harsh Tiwari | Data Engineer</title>
   <link rel="stylesheet" href="portfolio.css">
-  <script defer src="three.min.js"></script>
-  <script defer src="lucide.min.js"></script>
-  <script defer src="town.js"></script>
-  <script defer src="portfolio.js"></script>
+  <script type="module">
+    import * as THREE from './three.module.js';
+
+    globalThis.THREE = THREE;
+    for (const src of ['lucide.min.js', 'town.js', 'portfolio.js']) {
+      await new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = src;
+        script.onload = resolve;
+        script.onerror = () => reject(new Error(`Failed to load ${src}`));
+        document.head.append(script);
+      });
+    }
+  </script>
 </head>
 <body>
   <main id="world" aria-label="Harsh Tiwari's portfolio town" inert>
