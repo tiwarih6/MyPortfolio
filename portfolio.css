@@ -1,0 +1,100 @@
+@font-face{font-family:Pixel;src:url(pixel.woff2) format('woff2');font-weight:700;font-display:swap}
+:root{--ink:#202338;--paper:#fff9df;--gold:#ffda57;font:16px 'Trebuchet MS',sans-serif;color:var(--ink)}
+*{box-sizing:border-box}
+body{margin:0;background:#86c95c;overflow:hidden;user-select:none}
+[hidden]{display:none!important}
+button{cursor:pointer;color:inherit;font:inherit;border:none;background:none;padding:0;display:flex;align-items:center;justify-content:center;gap:8px}
+button:focus-visible,a:focus-visible{outline:4px solid #fa572c;outline-offset:3px}
+canvas{display:block;image-rendering:pixelated}
+#world,#ground{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.panel{background:var(--paper);border:3px solid var(--ink);border-radius:7px;box-shadow:0 4px 0 var(--ink)}
+#welcome{position:fixed;inset:0;z-index:10;width:100%;height:100%;overflow:hidden;background:#87cfe4;transition:background-color .9s ease;isolation:isolate}
+.cloud{position:absolute;top:0;width:50%;height:100%;transition:transform 1s cubic-bezier(.65,0,.35,1)}
+.cloud-left{right:50%}.cloud-right{left:50%;transform:scaleX(-1)}
+.cloud span{position:absolute;width:60%;height:8%;min-height:32px;max-height:68px;border-radius:100px;background:#fffdf4;box-shadow:0 8px 0 #c5e7e8}
+.cloud span:before,.cloud span:after{content:'';position:absolute;bottom:25%;border-radius:50%;background:#fffdf4}
+.cloud span:before{left:14%;width:42%;aspect-ratio:1}
+.cloud span:after{right:12%;width:35%;aspect-ratio:1}
+.cloud span:nth-child(1){top:9%;left:5%}
+.cloud span:nth-child(2){top:29%;left:48%;width:48%}
+.cloud span:nth-child(3){top:66%;left:2%;width:52%}
+.cloud span:nth-child(4){top:88%;left:43%;width:57%}
+.welcome-copy{position:relative;display:grid;gap:14px;text-align:center;color:var(--ink);font:700 56px/1 Pixel,monospace;text-shadow:3px 4px 0 #f4d56d;transition:opacity .25s ease}
+.welcome-copy small{font:bold 16px/1.2 'Trebuchet MS',sans-serif;letter-spacing:0;text-shadow:none}
+#welcome.opening{background:transparent;pointer-events:none}
+#welcome.opening .cloud-left{transform:translateX(-150%)}
+#welcome.opening .cloud-right{transform:translateX(150%) scaleX(-1)}
+#welcome.opening .welcome-copy{opacity:0}
+#instructions{position:fixed;z-index:2;left:20px;bottom:20px;display:flex;gap:20px;align-items:start;padding:13px 15px;max-width:calc(100% - 40px)}
+#instructions strong{font-size:20px}
+#instructions p{margin:7px 0 0;font-size:14px;font-weight:bold;line-height:1.45}
+#close-instructions{width:26px;height:26px;flex:none}
+@media(max-width:600px){.welcome-copy{font-size:42px}#instructions{left:10px;bottom:10px;max-width:calc(100% - 20px)}}
+@media(prefers-reduced-motion:reduce){#welcome,.cloud,.welcome-copy{transition-duration:.01ms}}
+header{position:fixed;inset:18px 20px auto;display:flex;align-items:start;justify-content:space-between;pointer-events:none}
+h1,strong,nav,#next,.label{font:700 21px/1 Pixel,monospace;margin:0}
+.badge,nav,.speaker,footer{display:flex;gap:12px;align-items:center}
+.badge{padding:7px 15px 7px 7px;gap:10px}
+.badge canvas{background:var(--gold);width:52px;height:43px;border:2px solid var(--ink);border-radius:4px}
+.badge span{font:bold 13px/1.5 'Trebuchet MS',sans-serif;color:#4e5261}
+nav{pointer-events:auto}
+nav button{height:46px;min-width:46px}
+#dimension{padding:0 10px}
+@media(max-width:700px){#dimension{padding:0}#dimension svg{display:none}.badge canvas{display:none}nav{gap:4px}}
+@media(max-width:400px){nav button{min-width:35px;height:40px}.badge span{display:none}#work{font-size:15px}}
+#menu{padding:0 13px;background:var(--gold)}
+button.panel:hover,#menu:hover,#next:hover{background:#ffef95;transform:translateY(-2px)}
+#directory{position:fixed;right:20px;top:78px;width:218px;padding:15px;max-height:calc(100dvh - 100px);overflow:auto}
+#directory strong{display:block;margin-bottom:10px}
+#directory button{width:100%;padding:10px 5px;justify-content:start;font-weight:bold}
+#directory button:hover{background:var(--gold)}
+.site,#hero,#target{position:absolute;transform:translate(-50%,-100%)}
+.site{align-items:end;white-space:nowrap;touch-action:none}
+.label{display:flex;align-items:center;gap:6px;background:var(--ink);color:white;font-size:clamp(15px,calc(var(--unit) * 9),21px);border:2px solid #fff6d9;box-shadow:0 3px 0 #24253980;border-radius:5px;padding:5px 9px;position:absolute;bottom:0;transition:transform .15s}
+.label svg{color:var(--gold);width:17px;height:17px;stroke-width:3}
+.site:hover .label,.site:focus-visible .label{transform:translateY(-4px);background:var(--gold);color:var(--ink);border-color:var(--ink)}
+.site:hover svg{color:inherit}
+.active .label{visibility:hidden}
+#hero,#target{pointer-events:none}
+#hero canvas{width:calc(var(--unit)*22);position:relative}
+#hero:before{content:'';position:absolute;bottom:-3%;width:100%;height:23%;background:#181c3566;border-radius:50%}
+#hero:after{content:'';position:absolute;top:-38%;left:22%;width:56%;height:30%;clip-path:polygon(0 0,100% 0,50% 100%);background:var(--gold);animation:bob .8s ease-in-out infinite alternate}
+@keyframes bob{to{transform:translateY(-5px)}}
+#target{width:30px;height:15px;border-radius:50%;border:3px solid var(--gold);box-shadow:0 0 0 2px var(--ink)}
+#speech{position:absolute;width:min(380px,calc(100% - 24px));padding:14px 17px;user-select:text}
+#speech:after{content:'';position:absolute;left:var(--tail);bottom:-12px;width:18px;height:18px;background:var(--paper);border:solid var(--ink);border-width:0 3px 3px 0;transform:rotate(45deg)}
+.speaker,footer{justify-content:space-between}
+#speech.below:after{top:-12px;bottom:auto;transform:rotate(225deg)}
+body:has(#speech:not([hidden])) #hero:after{display:none}
+#speech p{line-height:1.45;margin:10px 0 14px;max-height:34dvh;overflow:auto;overflow-wrap:anywhere}
+#speech a{color:#174d82}
+#close{width:30px;height:30px}
+#next{font-size:18px;padding:7px 13px;background:var(--gold);border:2px solid;border-radius:4px}
+footer span{font:bold 14px monospace}
+@media(max-width:600px){header{inset:10px 10px auto}.badge{padding:5px 9px 5px 5px;gap:6px}.badge canvas{width:42px;height:38px}h1{font-size:17px}.badge span{font-size:12px}nav{gap:7px}#menu{padding:0}#menu span{display:none}#directory{right:10px;top:70px}}
+@media(max-height:520px){#speech{padding:6px 12px}#speech p{margin:4px 0;font-size:14px;max-height:24dvh}header{top:6px}.badge canvas{display:none}.badge{padding:3px 8px}}
+@media(prefers-reduced-motion:reduce){#hero:after{animation:none}}
+#work{padding:0 12px}
+#cases{font-weight:bold;text-decoration:underline;text-underline-offset:4px}
+#record{width:min(700px,95vw);max-height:92dvh;padding:0;color:var(--ink);overflow:hidden;user-select:text}
+#record[open]{display:flex;flex-direction:column}
+#record::backdrop{background:#171d36a6}
+.record-head{display:flex;justify-content:space-between;align-items:center;background:var(--ink);color:var(--paper);padding:14px 22px;font-size:14px}
+.record-head h2,#record h3{margin:0 0 5px;font:700 26px/1.1 Pixel,monospace}
+.record-head h2{color:var(--gold)}
+#return{width:38px;height:38px;flex:none}
+.record-body{overflow:auto;padding:18px 24px;line-height:1.5;scrollbar-gutter:stable}
+#record p{margin:0 0 14px}
+.topics{display:grid;grid-template-columns:repeat(4,1fr);margin-bottom:20px;border:2px solid;border-radius:5px;overflow:hidden}
+.topics button{font-size:14px;font-weight:bold;padding:10px 3px}
+.topics button:hover{background:#ffeda5}
+.topics button:focus-visible{outline-offset:-4px}
+.topics [aria-pressed=true]{background:var(--gold)}
+#record h4{margin:14px 0 3px;color:#176257}
+.figures,.flow{display:flex;gap:20px;border-block:2px solid var(--ink);padding:12px 0;font-size:14px}
+.figures div{flex:1}
+.figures strong{display:block;color:#176257;font-size:25px;margin-bottom:5px}
+.flow{list-style:none;gap:0;justify-content:space-between;font-weight:bold;flex-wrap:wrap}
+.flow li+li:before{content:'\2192';margin-right:10px;color:#176257}
+@media(max-width:600px){#work{padding:0 7px;font-size:17px}#work svg{display:none}.record-body{padding:14px;scrollbar-gutter:auto}.topics{grid-template-columns:1fr 1fr}.record-head{padding:10px 14px}.flow{display:block}.flow li+li:before{content:'\2193'}.figures strong{font-size:20px}}
+@media(max-width:370px){.badge canvas{display:none}nav{gap:4px}nav button{min-width:38px}footer{gap:4px}#cases{font-size:14px}}

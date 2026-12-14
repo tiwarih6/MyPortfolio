@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Harsh Tiwari | Data Engineer</title>
+  <link rel="stylesheet" href="portfolio.css">
+  <script defer src="three.min.js"></script>
+  <script defer src="lucide.min.js"></script>
+  <script defer src="town.js"></script>
+  <script defer src="portfolio.js"></script>
+</head>
+<body>
+  <main id="world" aria-label="Harsh Tiwari's portfolio town" inert>
+    <canvas id="ground" aria-label="Town map"></canvas>
+    <div id="sites"></div>
+    <div id="target" hidden></div>
+    <div id="hero"><canvas width="20" height="26"></canvas></div>
+  </main>
+  <header inert>
+    <div class="badge panel"><canvas width="20" height="15"></canvas><div><h1>Harsh Tiwari</h1><span>Data Engineer</span></div></div>
+    <nav>
+      <button class="panel" id="dimension" title="Switch to 3D" aria-label="Switch to 3D" hidden><i data-lucide="box"></i><span>3D</span></button>
+      <button class="panel" id="work" title="Engineering case studies" aria-haspopup="dialog"><i data-lucide="briefcase-business"></i>Work</button>
+      <button class="panel" id="sound" title="Mute sound" aria-label="Mute sound" aria-pressed="true"><i data-lucide="volume-2"></i></button>
+      <button class="panel" id="menu" title="Destinations" aria-label="Destinations" aria-expanded="false" aria-controls="directory"><i data-lucide="map"></i><span>Map</span></button>
+    </nav>
+  </header>
+  <button id="welcome" type="button" aria-label="Welcome. Tap to enter the town">
+    <span class="cloud cloud-left" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+    <span class="cloud cloud-right" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+    <span class="welcome-copy"><span>Welcome</span><small>Tap to enter</small></span>
+  </button>
+  <aside id="instructions" class="panel" aria-label="Town instructions" hidden>
+    <div><strong>Explore the town</strong><p>Tap anywhere to move.<br>Tap on buildings to learn more.</p></div>
+    <button id="close-instructions" type="button" aria-label="Dismiss instructions" title="Dismiss instructions"><i data-lucide="x"></i></button>
+  </aside>
+  <aside id="directory" class="panel" hidden><strong>Destinations</strong></aside>
+  <section id="speech" class="panel" aria-live="polite" hidden>
+    <div class="speaker"><strong></strong><button id="close" title="Close" aria-label="Close dialogue"><i data-lucide="x"></i></button></div>
+    <p></p>
+    <footer><span></span><button id="cases" aria-haspopup="dialog" hidden>Case studies</button><button id="next"></button></footer>
+  </section>
+  <dialog id="record" class="panel" aria-labelledby="record-title">
+    <div class="record-head">
+      <div><h2 id="record-title">ZS Associates</h2>Data Engineer · Jul 2025 to present</div>
+      <button id="return" aria-label="Close case studies" title="Close"><i data-lucide="x"></i></button>
+    </div>
+    <div class="record-body">
+      <p class="intro">I build AWS pipelines for healthcare data and check that records stay consistent as they move between systems.</p>
+      <div class="topics" role="group" aria-label="Engineering case studies">
+        <button aria-pressed="true">OneKey release</button><button aria-pressed="false">AWS pipelines</button><button aria-pressed="false">SQL &amp; quality</button><button aria-pressed="false">Internship</button>
+      </div>
+      <article>
+        <h3>OneKey Email Mastering</h3>
+        <p>I led validation and coordinated the December 7, 2026 production release. The challenge was to keep email history intact while making sure inactive addresses disappeared from Veeva CRM.</p>
+        <div class="figures"><div><strong>22,000+</strong>provider profiles I updated and validated in integration testing</div><div><strong>2.7 million+</strong>profiles in rental email loads I supported</div></div>
+        <h4>What could go wrong?</h4>
+        <p>An email could be marked inactive incorrectly. I traced records across processing stages, checked the email value, opt-in flag and status against Type 2 slowly changing dimension rules, and worked with Veeva, Reltio and MuleSoft teams to correct inactivation and email validation logic.</p>
+        <h4>What I shipped</h4>
+        <p>I coordinated configuration and reference data updates, inbound pipeline changes and data loads. I partnered with database administrators to refresh Amazon Redshift tables as part of the release.</p>
+      </article>
+      <article hidden>
+        <h3>Bringing OneKey data into master records</h3>
+        <p>Replacing a source for healthcare providers and organizations can break downstream analytics when a field goes missing. I compared the replacement data with downstream requirements and flagged missing attributes.</p>
+        <h4>Pipeline stages I checked</h4>
+        <ol class="flow"><li>Standardized</li><li>Normalized</li><li>Landing</li></ol>
+        <p>I profiled files and followed individual records between stages to pinpoint where values changed. I documented source-to-target mappings so teammates could trace a field back to its origin.</p>
+        <h4>My engineering work</h4>
+        <p>I developed ETL pipelines upstream of master data management using AWS Glue, EMR, Lambda and Apache Airflow. I helped teammates troubleshoot inbound jobs, trigger landing workflows and verify mappings between source and master identifiers.</p>
+      </article>
+      <article hidden>
+        <h3>Reconciling brand affiliations with SQL</h3>
+        <p>A change request in Veeva CRM can be approved automatically, approved by a data steward or rejected. I designed end-to-end scenarios for all three outcomes across Veeva, OASIS and the master data system.</p>
+        <h4>How I checked the result</h4>
+        <p>I wrote SQL to compare cross-reference keys from two standardized customer profile sources with the keys in the downstream landing layer. I also verified primary brand overrides for four brands.</p>
+        <h4>When records changed</h4>
+        <p>For the Elevate and Veeva Vault integration, I verified provider and organization merges, checked changes to parent relationships and resolved duplicate change requests. I helped QA investigate missing CRM change logs and coordinated Redshift refreshes in two test environments.</p>
+      </article>
+      <article hidden>
+        <h3>Data Engineer Intern</h3>
+        <p>January to June 2025 · Gurugram, India</p>
+        <div class="figures"><div><strong>4 sources</strong>added to an existing ETL pipeline</div><div><strong>4 environments</strong>Development, SIT1, SIT3 and UAT</div></div>
+        <h4>From development to release</h4>
+        <p>I added new attributes and a database table across all four environments. I supported the production code migration, validated the deployment and walked teammates through the pipeline changes and migration steps.</p>
+        <p>In July 2025, I joined the team full-time as a Business Technology Solutions Associate focused on data engineering.</p>
+      </article>
+    </div>
+  </dialog>
+</body>
+</html>
