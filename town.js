@@ -1,6 +1,8 @@
 const places = ['About Me', 'Experience', 'Education', 'Projects', 'Skills', 'Contact'].map((name, index) => ({
   name, x: 110 + 210 * (index % 3), y: index < 3 ? 147 : 343
 }));
+const airport={runwayStart:480,runwayEnd:630,y:30,terminalX:610,terminalY:61};
+const inAirportClearing=(x,y)=>x>458&&x<638&&y>8&&y<96;
 const mapArt = document.createElement('canvas');
 mapArt.width = 1280;
 mapArt.height = 800;
@@ -8,6 +10,7 @@ let pen = mapArt.getContext('2d');
 pen.translate(320, 200);
 const ink = '#25283e', white = '#fff5cd', dark = '#41415a';
 let seed = 709;
+const treeSpots=[];
 function random(limit) {
   seed = seed * 16807 % 2147483647;
   return Math.floor(seed / 2147483647 * limit);
@@ -19,6 +22,24 @@ function box(left, top, width, height, color) {
 function frame(left, top, width, height, color, edge = ink) {
   box(left, top, width, height, edge);
   box(left+2, top+2, width-4, height-4, color);
+}
+const pixelGlyphs={
+  A:['010','101','111','101','101'],
+  C:['011','100','100','100','011'],
+  D:['110','101','101','101','110'],
+  E:['111','100','110','100','111'],
+  R:['110','101','110','101','101'],
+  S:['011','100','010','001','110'],
+  Z:['111','001','010','100','111']
+};
+function pixelText(text,left,top,size,color) {
+  [...text].forEach((character,index)=>{
+    const glyph=pixelGlyphs[character];
+    if(!glyph) return;
+    glyph.forEach((row,y)=>[...row].forEach((pixel,x)=>{
+      if(pixel==='1') box(left+index*4*size+x*size,top+y*size,size,size,color);
+    }));
+  });
 }
 function oval(left, top, width, height, color) {
   for (let row=0; row<height; row+=2) {
@@ -60,7 +81,7 @@ function car(left, top, paint) {
   box(-15,-6,29,2,white);
   frame(-11,-7,22,14,'#6096ad');
   box(-7,-6,12,12,paint); box(-7,-6,12,2,white);
-  for(const side of [-5,3]) {
+  for(const side of [-4,4]) {
     box(15,side,2,3,'#fff3a4'); box(-17,side,2,3,'#e84645');
   }
   pen.restore();
@@ -110,7 +131,7 @@ function building({x,y}, index) {
     frame(-43,-90,86,8,roof); frame(-29,-96,16,8,roof);
     frame(-57,-38,114,9,roof);
     frame(-19,-50,38,23,'#253d63');
-    pen.fillStyle=white;pen.font='bold 17px monospace';pen.fillText('ZS',-10,-33);
+    pixelText('ZS',-10.5,-46,3,white);
   } else if(index===2) {
     frame(-64,-65,128,20,roof); box(-62,-62,124,3,'#79a1ad');
     frame(-66,-48,132,7,white);
@@ -128,7 +149,7 @@ function building({x,y}, index) {
     frame(left-4,-50,width+8,9,white);
     if(index===3) {
       frame(-43,-66,86,24,'#31294a');
-      pen.font='bold 16px monospace';pen.fillStyle='#ff8ecd';pen.fillText('ARCADE',-29,-49);
+      pixelText('ARCADE',-34.5,-61,3,'#ff8ecd');
       for(let side of [-39,36]) for(let level=-62;level<-45;level+=6) box(side,level,3,3,'#ffe75c');
       for(let start=-45;start<45;start+=10) box(start,-39,9,5,'#fa7abb');
     } else if(index===4) {
@@ -160,12 +181,32 @@ for(const center of [215,425]) {
     box(center-6+side*32,200+stripe,12,4,'#faf2d5');
   }
 }
+box(airport.runwayStart-8,airport.y-17,airport.runwayEnd-airport.runwayStart+16,34,'#c1b7a2');
+box(airport.runwayStart-5,airport.y-14,airport.runwayEnd-airport.runwayStart+10,28,'#39394e');
+box(airport.runwayStart,airport.y-11,airport.runwayEnd-airport.runwayStart,22,'#616579');
+for(let x=airport.runwayStart+10;x<airport.runwayEnd-8;x+=18) box(x,airport.y-1,9,2,'#fff5cd');
+for(const x of [airport.runwayStart+5,airport.runwayEnd-11]) for(let stripe=0;stripe<4;stripe++) box(x+stripe*2,airport.y-9,1,18,'#fff5cd');
+box(airport.terminalX-18,airport.terminalY-13,36,25,'#428556');
+frame(airport.terminalX-15,airport.terminalY-11,30,20,'#c8644b');
+frame(airport.terminalX-17,airport.terminalY-16,34,7,'#41415a');
+windowPane(airport.terminalX-11,airport.terminalY-6,8,8);
+windowPane(airport.terminalX+3,airport.terminalY-6,8,8);
+frame(airport.terminalX-5,airport.terminalY+2,10,7,'#315775');
+for(let x=airport.runwayStart;x<=airport.runwayEnd;x+=12) {
+  box(x,airport.y-19,2,2,'#ffd04f');box(x,airport.y+17,2,2,'#ffd04f');
+}
 const terrain = document.createElement('canvas');
 terrain.width = mapArt.width;
 terrain.height = mapArt.height;
 terrain.getContext('2d').drawImage(mapArt,0,0);
 for(let row=-140;row<650;row+=37) for(let col=-310;col<970;col+=31) {
-  if((col<15 || col>630 || row<23 || row>424) && Math.abs(row-216)>53 && Math.abs(col-215)>62 && Math.abs(col-425)>62) tree(col+random(12),row+random(8));
+  if((col<15 || col>630 || row<23 || row>424) && Math.abs(row-200)>53 && Math.abs(col-215)>62 && Math.abs(col-425)>62 && !inAirportClearing(col,row)) {
+    const spot={x:col+random(12),y:row+random(8)};
+    if(!inAirportClearing(spot.x,spot.y)) {
+      treeSpots.push(spot);
+      tree(spot.x,spot.y);
+    }
+  }
 }
 for(const [index,place] of places.entries()) {
   const {x,y}=place;
@@ -174,7 +215,8 @@ for(const [index,place] of places.entries()) {
   for(let level=pathStart;level<18;level+=8) box(x-11,y+level,22,7,'#efdaa8');
   for(const side of [-1,1]) {
     const edge=x+side*(index%3===1?62:72);
-    tree(edge,y-66);tree(edge+side*4,y-28);
+      if(!inAirportClearing(edge,y-66)) tree(edge,y-66);
+      if(!inAirportClearing(edge+side*4,y-28)) tree(edge+side*4,y-28);
     for(let flower=0;flower<16;flower++) {
       const start=x+side*(23+random(46)), top=y+random(12)+4;
       box(start,top,2,3,'#488843');box(start-1,top,3,2,['#fff6ce','#ffd84d','#fc7471'][random(3)]);
@@ -208,6 +250,14 @@ for(const vehicle of traffic) {
 }
 pen=mapArt.getContext('2d');
 
+function signalColor(axis,now) {
+  const phase=now%16000;
+  if(phase<6000) return axis==='horizontal'?'green':'red';
+  if(phase<8000) return axis==='horizontal'?'amber':'red';
+  if(phase<14000) return axis==='vertical'?'green':'red';
+  return axis==='vertical'?'amber':'red';
+}
+
 function drive(seconds,walker,honk,now) {
   for(const vehicle of traffic) {
     const {x,y,dx,dy,speed}=vehicle;
@@ -219,6 +269,14 @@ function drive(seconds,walker,honk,now) {
     }
     vehicle.blocked=blocked;
     if(blocked) continue;
+    const axis=dx?'horizontal':'vertical';
+    const position=axis==='horizontal'?x:y,direction=axis==='horizontal'?dx:dy;
+    const crossings=axis==='horizontal'?[215,425]:[200];
+    const redLight=crossings.some(crossing=>{
+      const distance=(crossing-position)*direction;
+      return distance>=0&&distance<=62&&signalColor(axis,now)!=='green';
+    });
+    if(redLight) continue;
     const travel=speed*seconds;
     const yielding=traffic.some(other=>{
       if(other.dx===dx || other.dy===dy) return false;
@@ -228,6 +286,8 @@ function drive(seconds,walker,honk,now) {
     });
     if(yielding) continue;
     vehicle.x+=dx*travel;vehicle.y+=dy*travel;
+    vehicle.angle=Math.atan2(dy,dx);
+    vehicle.model.rotation.y=-vehicle.angle;
     if(vehicle.x>980) vehicle.x=-340;
     if(vehicle.x<-340) vehicle.x=980;
     if(vehicle.y>620) vehicle.y=-220;
@@ -254,9 +314,7 @@ function buildTown() {
     block(x,19,z,29,13,27,'#46a94e');
     block(x,32,z,20,8,19,random(2)?'#9dda48':'#73cd50');
   }
-  for(let z=-175;z<600;z+=34) for(let x=-300;x<960;x+=34) {
-    if((x<0||x>645||z<24||z>420)&&Math.abs(z-200)>56&&Math.abs(x-215)>56&&Math.abs(x-425)>56) tree3D(x+random(6),z+random(6));
-  }
+  for(const {x,y} of treeSpots) tree3D(x,y);
   for(const [index,{x,y:z}] of places.entries()) {
     const width=buildingWidths[index];
     const roof=['#ea5239','#a4c5d4','#45748f','#884bb4','#536d87','#269b91'][index];
@@ -267,7 +325,9 @@ function buildTown() {
       grass.fillStyle='#efdaa8';grass.fillRect(x-12,z+step,24,7);
     }
     for(const side of [-1,1]) {
-      for(const offset of [26,65]) tree3D(x+side*74,z-offset);
+      const edge=x+side*(index%3===1?62:72);
+      if(!inAirportClearing(edge,z-66)) tree3D(edge,z-66);
+      if(!inAirportClearing(edge+side*4,z-28)) tree3D(edge+side*4,z-28);
       for(let flower=0;flower<12;flower++) block(x+side*(22+random(43)),0,z+5+random(10),3,3,3,['#fff6ce','#ffd84d','#fc7471'][random(3)]);
     }
     function facade(span,bottom,top,depth,front,color) {
@@ -303,6 +363,10 @@ function buildTown() {
       for(const side of [-1,1]) block(x+side*31,75,z-31,18,7,14,'#c6d5cf');
     }
   }
+  block(airport.terminalX,0,airport.terminalY,28,13,20,'#c8644b');
+  block(airport.terminalX,13,airport.terminalY,32,3,24,'#41415a');
+  block(airport.terminalX,16,airport.terminalY-2,20,7,15,'#4d9eb7');
+  block(airport.terminalX+8,23,airport.terminalY-2,7,5,10,'#f5f0d6');
   for(const vehicle of traffic) town.add(vehicle.model);
   const models=new THREE.InstancedMesh(cube,new THREE.MeshLambertMaterial(),blocks.length);
   blocks.forEach(({matrix,color},index)=>{

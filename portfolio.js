@@ -8,12 +8,41 @@ const stories = [
 ];
 const find = selector => document.querySelector(selector);
 const world = find('#world'), hero = find('#hero'), target = find('#target');
-const speech = find('#speech'), directory = find('#directory');
+const speech = find('#speech'), directory = find('#directory'), activityDialog=find('#activity-dialog');
 const ground = find('#ground');
 const trafficLayer=document.createElement('canvas');
+trafficLayer.id='traffic-layer';
 trafficLayer.style.cssText='position:absolute;inset:0;pointer-events:none';
 ground.after(trafficLayer);
 const road=trafficLayer.getContext('2d');
+const lightingLayer=document.createElement('canvas');
+lightingLayer.id='lighting-layer';
+lightingLayer.setAttribute('aria-hidden','true');
+lightingLayer.style.cssText='position:fixed;inset:0;pointer-events:none';
+trafficLayer.after(lightingLayer);
+const lighting=lightingLayer.getContext('2d');
+const aircraftLayer=document.createElement('canvas');
+aircraftLayer.id='aircraft-layer';
+aircraftLayer.setAttribute('aria-hidden','true');
+aircraftLayer.style.cssText='position:fixed;inset:0;pointer-events:none';
+lightingLayer.after(aircraftLayer);
+const aerial=aircraftLayer.getContext('2d');
+const trafficSignals=[215,425].flatMap(center=>[
+  {x:center-38,y:162,axis:'horizontal'},
+  {x:center+38,y:162,axis:'vertical'},
+  {x:center-38,y:238,axis:'vertical'},
+  {x:center+38,y:238,axis:'horizontal'}
+]);
+const flightBanners=['SOURCE TO INSIGHT','DATA WITH PURPOSE','BUILT IN GURUGRAM','RECORDS IN FLIGHT'];
+const flightFacts=[
+  'I build pipelines that connect healthcare data from source to insight.',
+  'I work with healthcare profiles across systems and data platforms.',
+  'I am a data engineer based in Gurugram, India.',
+  'I use SQL to trace and validate records as they move through pipelines.'
+];
+let flightMessageIndex=0;
+const aircraft={x:airport.runwayEnd-18,y:airport.y,targetY:240,direction:-1,speed:52,slope:0,turnIn:1.5,phase:'waiting',phaseTime:0,altitude:8,banner:flightBanners[0]};
+let flightSeed=19427;
 const scene = new THREE.Scene();
 const camera = new THREE.OrthographicCamera(-1,1,1,-1,1,1000);
 camera.rotation.x = -Math.PI/2;
@@ -32,8 +61,49 @@ let town, spatial=false;
 const yaw=.14, tilt=.88;
 const ray=new THREE.Raycaster();
 const streetLevel=new THREE.Plane(new THREE.Vector3(0,1,0),0);
-const player = {x:320,y:211}, view = {x:320,y:200};
-let scale, route = [], destination = -1, page = 0, moving = false, drag, audio;
+const player = {x:320,y:380}, view = {x:320,y:200};
+let scale, route = [], destination = -1, page = 0, moving = false, drag, audio, facingLeft=false;
+const tour={active:false,paused:false,index:0};
+const tourStories=[
+  'Start here: I build data pipelines that bring healthcare records together and keep them reliable.',
+  'At ZS Associates, I work on AWS data pipelines and supported the OneKey Email Mastering release.',
+  'I studied Information Technology at Delhi Technological University, with a minor in Cybersecurity.',
+  'LibOnTheGo was a pair of Flutter and Firebase apps for students and library administrators.',
+  'My day-to-day toolkit includes Python, SQL, PySpark, AWS Glue, Airflow and Redshift.',
+  'That is the tour. I am based in Gurugram and always glad to talk about data engineering.'
+];
+const bonusStory=['You found the Data Trail. The fragments point to the work I enjoy most: tracing records across systems, checking each transformation with SQL and shipping dependable pipelines.'];
+const fragments=[
+  {x:60,y:200,icon:'database',name:'Source record',detail:'I validated more than 22,000 provider profiles during integration testing.'},
+  {x:580,y:200,icon:'key-round',name:'Reconciliation key',detail:'I use SQL to reconcile identifiers as records move between systems.'},
+  {x:215,y:60,icon:'workflow',name:'Pipeline stage',detail:'I build AWS and Airflow workflows that move healthcare data into analytics.'},
+  {x:425,y:60,icon:'cloud',name:'AWS transform',detail:'I use AWS Glue, Lambda, and EMR to transform data in ETL pipelines.'},
+  {x:215,y:340,icon:'badge-check',name:'Quality check',detail:'SQL checks help me reconcile keys and verify how records change.'},
+  {x:425,y:340,icon:'database',name:'Warehouse load',detail:'I work with Amazon S3, EMR, and Redshift across data lakes and warehouses.'}
+];
+const vehicleDetails=[
+  'A source record is on its way to standardization before it joins the shared data model.',
+  'This batch is carrying healthcare profiles; I check record counts before downstream loads.',
+  'Matching identifiers help connect records from different sources without losing their origin.',
+  'A refresh is headed to analytics after validation confirms the data is ready.'
+];
+const activities=[
+  {title:'Source check',mode:'quiz',prompt:'A new healthcare source arrives. What would you check first?',options:[
+    {label:'Required identifiers are present',correct:true},{label:'The file name uses a short word',correct:false},{label:'The dashboard colors match',correct:false}
+  ]},
+  {title:'Trace a record',mode:'sequence',prompt:'Tap each stage in order to follow a record into master data.',options:['Landing','Source','Normalized','Standardized'],sequence:['Source','Standardized','Normalized','Landing'],success:'Trace complete: Source -> Standardized -> Normalized -> Landing. That is the path I check before records enter master data.'},
+  {title:'Cybersecurity check',mode:'quiz',prompt:'Which subject did I minor in at university?',options:[
+    {label:'Cybersecurity',correct:true},{label:'Game design',correct:false},{label:'Economics',correct:false}
+  ]},
+  {title:'Build the project stack',mode:'multiselect',prompt:'Select the three technologies used in LibOnTheGo.',expected:['Flutter','Firebase','Firestore'],options:['Flutter','Firebase','Firestore','Apache Spark']},
+  {title:'Pick the right tool',mode:'quiz',prompt:'Which tool would you use to orchestrate recurring data workflows?',options:[
+    {label:'Apache Airflow',correct:true},{label:'Lucide',correct:false},{label:'Three.js',correct:false}
+  ]},
+  {title:'Start a conversation',mode:'contact',prompt:'Pick a topic and I will prepare an email draft.',options:['Data engineering','Project collaboration','Portfolio and town']}
+];
+const foundFragments=new Set();
+const activityState={index:-1,selection:new Set(),sequence:[]};
+let discoveryTimer,waveUntil=0,clipboardUntil=0,celebrateUntil=0,lastFootstep=0,activityCelebration=false;
 const clamp = (value,min,max) => Math.max(min,Math.min(max,value));
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const icon = name => `<i data-lucide="${name}"></i>`;
@@ -49,13 +119,49 @@ const sites = places.map((place,index) => {
   link.innerHTML = icon(icons[index])+place.name;
   link.onclick = () => visit(index);
   directory.append(link);
-  button.onclick = event => { if(event.detail===0) visit(index); };
+  button.onclick = () => visit(index);
   return button;
 });
+const trafficInspectors=traffic.map((vehicle,index)=>{
+  const button=document.createElement('button');
+  button.className='traffic-inspector';
+  button.type='button';
+  button.title='Inspect passing car';
+  button.setAttribute('aria-label','Inspect passing car');
+  button.innerHTML=icon('search');
+  button.dataset.index=index;
+  find('#sites').append(button);
+  button.onclick=()=>inspectVehicle(index);
+  return button;
+});
+const collectibles=fragments.map((fragment,index)=>{
+  const button=document.createElement('button');
+  button.className='collectible';
+  button.type='button';
+  button.setAttribute('aria-label',`Collect ${fragment.name}`);
+  button.innerHTML=icon(fragment.icon);
+  button.dataset.index=index;
+  find('#sites').append(button);
+  button.onclick=()=>collect(index);
+  return {...fragment,button};
+});
+const aircraftButton=document.createElement('button');
+aircraftButton.className='aircraft-hitbox';
+aircraftButton.type='button';
+aircraftButton.title='Read the plane banner';
+aircraftButton.setAttribute('aria-label','Read the plane banner');
+find('#sites').append(aircraftButton);
+aircraftButton.onclick=inspectAircraft;
 lucide.createIcons();
 const welcome=find('#welcome'), instructions=find('#instructions');
+if(matchMedia('(hover: hover) and (pointer: fine)').matches) {
+  welcome.querySelector('small').textContent='Click to enter';
+  instructions.querySelector('p').innerHTML='Use WASD to move and Enter near a building.<br>Find data fragments, or open Map for the tour.';
+} else instructions.querySelector('p').innerHTML='Tap to move and tap buildings to explore.<br>Find data fragments, or open Map for the tour.';
 welcome.onclick=()=>{
   audio=new AudioContext();
+  aircraft.phase='takeoff';aircraft.phaseTime=0;
+  aircraft.x=airport.runwayEnd-18;aircraft.y=airport.y;aircraft.direction=-1;aircraft.speed=52;aircraft.altitude=8;
   welcome.classList.add('opening');
   world.inert=false;find('header').inert=false;
   instructions.hidden=false;
@@ -64,7 +170,7 @@ welcome.onclick=()=>{
 };
 find('#close-instructions').onclick=()=>{instructions.hidden=true;};
 const gait = [0,1,2,1,0,-1,-2,-1];
-function sprite(canvas,step=0,flip=false) {
+function sprite(canvas,step=0,flip=false,wave=0,clipboard=false,celebrate=false) {
   const brush = canvas.getContext('2d');
   brush.clearRect(0,0,20,26);
   const colors = {k:ink,h:'#423145',s:'#d98554',f:'#ffbe80',w:'#fff6dd',j:'#2479c5',b:'#18447c',p:'#495477'};
@@ -83,7 +189,9 @@ function sprite(canvas,step=0,flip=false) {
     const swing=arm&&!reduced.matches?Math.round(stride*(level-15)/8):0;
     if(colors[pixel]) {
       brush.fillStyle=colors[pixel];
-      brush.fillRect(flip?19-col-swing:col+swing,level+bob,1,1);
+      const waving=wave>0&&arm&&col>14;
+      const lift=waving?-5+Math.round(Math.sin(wave+level)*2):0;
+      brush.fillRect(flip?19-col-swing:col+swing,level+bob+lift,1,1);
     }
   }));
   for(const side of [-1,1]) {
@@ -99,15 +207,61 @@ function sprite(canvas,step=0,flip=false) {
     brush.fillStyle=white;
     brush.fillRect(foot+1,shoe+1,3,1);
   }
+  if(clipboard) {
+    brush.fillStyle=ink;brush.fillRect(13,14,5,8);
+    brush.fillStyle=white;brush.fillRect(14,16,3,5);
+    brush.fillStyle='#52bdaf';brush.fillRect(15,15,1,1);brush.fillRect(15,18,2,1);
+    brush.fillStyle='#ffd04f';brush.fillRect(14,13,3,1);
+  }
+  if(celebrate) {
+    brush.fillStyle='#ffd04f';
+    for(const [x,y] of [[1,8],[17,7],[3,17],[16,19]]) brush.fillRect(x,y,2,2);
+    if(Math.floor(performance.now()/140)%2) brush.fillRect(8,1,3,2);
+  }
 }
 sprite(find('.badge canvas'));sprite(find('#hero canvas'));
-function tone(frequency) {
+function tone(frequency,duration=.2) {
   if(!audio) return;
   const oscillator=audio.createOscillator(), volume=audio.createGain();
   oscillator.type='triangle'; oscillator.frequency.value=frequency;
   volume.gain.setValueAtTime(.12,audio.currentTime);
-  volume.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.2);
-  oscillator.connect(volume).connect(audio.destination); oscillator.start();oscillator.stop(audio.currentTime+.21);
+  volume.gain.exponentialRampToValueAtTime(.001,audio.currentTime+duration);
+  oscillator.connect(volume).connect(audio.destination); oscillator.start();oscillator.stop(audio.currentTime+duration+.01);
+}
+function showDiscovery(title,message) {
+  const notice=find('#discovery'),heading=document.createElement('strong');
+  heading.textContent=title;
+  notice.replaceChildren(heading,document.createTextNode(' '+message));
+  notice.hidden=false;
+  clearTimeout(discoveryTimer);
+  discoveryTimer=setTimeout(()=>{notice.hidden=true;},4200);
+}
+function inspectVehicle(index) {
+  menu(false);
+  facingLeft=traffic[index].x<player.x;
+  waveUntil=performance.now()+1600;
+  showDiscovery('Passing car',vehicleDetails[index]);
+  tone(650,.1);
+}
+function inspectAircraft() {
+  flightMessageIndex=(flightMessageIndex+1)%flightBanners.length;
+  aircraft.banner=flightBanners[flightMessageIndex];
+  aircraftButton.setAttribute('aria-label',`Read plane banner: ${aircraft.banner}`);
+  showDiscovery('A message from above',flightFacts[flightMessageIndex]);
+  tone(820,.12);
+}
+function collect(index) {
+  if(foundFragments.has(index)) return;
+  foundFragments.add(index);
+  const fragment=collectibles[index];
+  fragment.button.hidden=true;
+  find('#collect-count').textContent=`${foundFragments.size} / ${collectibles.length} data fragments`;
+  showDiscovery(fragment.name,fragment.detail);
+  tone(980,.12);
+  if(foundFragments.size===collectibles.length) {
+    find('#bonus').hidden=false;
+    showDiscovery('Data Trail unlocked','Open Map to visit your bonus destination.');
+  }
 }
 function honk() {
   if(!audio) return;
@@ -133,6 +287,14 @@ function menu(open) {
   directory.hidden=!open;find('#menu').ariaExpanded=String(open);
 }
 find('#menu').onclick=()=>menu(directory.hidden);
+find('#theme').onclick=event=>{
+  const enabled=document.body.classList.toggle('night');
+  const button=event.currentTarget;
+  button.setAttribute('aria-pressed',String(enabled));
+  button.innerHTML=icon(enabled?'sun':'moon')+`<span>${enabled?'Day mode':'Night mode'}</span>`;
+  lucide.createIcons();
+  drawTraffic();
+};
 function placeElement(element,point) {
   if(spatial) {
     const projected=new THREE.Vector3(point.x,0,point.y).project(camera);
@@ -143,10 +305,233 @@ function placeElement(element,point) {
   element.style.left=`${innerWidth/2+(point.x-view.x)*scale}px`;
   element.style.top=`${innerHeight/2+(point.y-view.y)*scale}px`;
 }
+function screenPoint(x,y,elevation=0) {
+  if(spatial) {
+    const point=new THREE.Vector3(x,elevation,y).project(camera);
+    return {x:(1+point.x)*innerWidth/2,y:(1-point.y)*innerHeight/2};
+  }
+  return {x:innerWidth/2+(x-view.x)*scale,y:innerHeight/2+(y-view.y)*scale-elevation*scale};
+}
+function drawTrafficSignals(now) {
+  lighting.globalCompositeOperation='source-over';
+  const size=Math.max(.8,scale);
+  for(const signal of trafficSignals) {
+    const base=screenPoint(signal.x,signal.y),top=screenPoint(signal.x,signal.y,18);
+    const width=8*size,height=20*size,left=top.x-width/2,upper=top.y-4*size;
+    lighting.strokeStyle='#292a35';lighting.lineWidth=2*size;
+    lighting.beginPath();lighting.moveTo(base.x,base.y);lighting.lineTo(top.x,upper+height);lighting.stroke();
+    lighting.fillStyle='#292a35';lighting.fillRect(left,upper,width,height);
+    lighting.strokeStyle='#f5e8c8';lighting.lineWidth=Math.max(1,size);
+    lighting.strokeRect(left,upper,width,height);
+    const state=signalColor(signal.axis,now);
+    for(const [index,color] of ['red','amber','green'].entries()) {
+      const active=state===color;
+      lighting.fillStyle=active?{red:'#ff4d43',amber:'#ffd04f',green:'#54dc76'}[color]:{red:'#633f43',amber:'#65553a',green:'#365642'}[color];
+      lighting.beginPath();lighting.arc(top.x,upper+(index+1)*5*size,1.7*size,0,Math.PI*2);lighting.fill();
+    }
+  }
+}
+function advanceAircraft(seconds) {
+  if(aircraft.phase==='waiting') return;
+  const previousX=aircraft.x,previousY=aircraft.y;
+  if(aircraft.phase==='takeoff') {
+    aircraft.phaseTime+=seconds;
+    aircraft.direction=-1;aircraft.speed=42;
+    aircraft.x-=aircraft.speed*seconds;aircraft.y=airport.y;
+    if(aircraft.x<=airport.runwayStart+8) {
+      aircraft.phase='liftoff';aircraft.phaseTime=0;
+    }
+  } else if(aircraft.phase==='liftoff') {
+    aircraft.phaseTime+=seconds;aircraft.direction=-1;aircraft.speed=24;
+    aircraft.x-=aircraft.speed*seconds;aircraft.y=airport.y;
+    aircraft.altitude=8+142*clamp(aircraft.phaseTime/.9,0,1);
+    if(aircraft.phaseTime>=.9) {
+      aircraft.phase='cruise';aircraft.phaseTime=0;aircraft.speed=38;
+      flightSeed=flightSeed*48271%2147483647;
+      aircraft.targetY=195+flightSeed/2147483647*90;
+      flightSeed=flightSeed*48271%2147483647;
+      aircraft.turnIn=2.5+flightSeed/2147483647*3.5;
+    }
+  } else if(aircraft.phase==='cruise') {
+    aircraft.x-=aircraft.speed*seconds;
+    aircraft.altitude=150;
+    aircraft.turnIn-=seconds;
+    if(aircraft.turnIn<=0) {
+      flightSeed=flightSeed*48271%2147483647;
+      aircraft.targetY=195+flightSeed/2147483647*90;
+      flightSeed=flightSeed*48271%2147483647;
+      aircraft.turnIn=2.5+flightSeed/2147483647*3.5;
+    }
+    aircraft.y+=(aircraft.targetY-aircraft.y)*(1-Math.exp(-seconds*.7));
+    if(aircraft.x< -90) {
+      aircraft.phase='approach';aircraft.phaseTime=0;aircraft.direction=1;aircraft.speed=48;
+    }
+  } else if(aircraft.phase==='approach') {
+    aircraft.x+=aircraft.speed*seconds;
+    aircraft.y+=(airport.y-aircraft.y)*(1-Math.exp(-seconds*.45));
+    const descent=clamp((aircraft.x-(airport.runwayStart-130))/130,0,1);
+    aircraft.altitude=150-142*descent*descent*(3-2*descent);
+    if(aircraft.x>=airport.runwayStart) {
+      aircraft.phase='landing';aircraft.phaseTime=0;aircraft.x=airport.runwayStart;aircraft.y=airport.y;aircraft.altitude=8;
+    }
+  } else if(aircraft.phase==='landing') {
+    aircraft.x+=aircraft.speed*seconds;aircraft.y=airport.y;aircraft.altitude=8;
+    if(aircraft.x>=airport.runwayEnd-18) {
+      aircraft.phase='landed';aircraft.phaseTime=0;aircraft.x=airport.runwayEnd-18;
+    }
+  } else if(aircraft.phase==='landed') {
+    aircraft.phaseTime+=seconds;
+    if(aircraft.phaseTime>=1.3) {aircraft.phase='takeoff';aircraft.phaseTime=0;}
+  }
+  const dx=aircraft.x-previousX;
+  aircraft.slope=(aircraft.y-previousY)/(dx||1);
+}
+function drawAircraft(now) {
+  aerial.clearRect(0,0,innerWidth,innerHeight);
+  const elevation=spatial?aircraft.altitude:aircraft.altitude*70/150;
+  const center=screenPoint(aircraft.x,aircraft.y,elevation);
+  const hitSize=Math.max(44,scale*34);
+  aircraftButton.hidden=center.x<-hitSize||center.x>innerWidth+hitSize||center.y<-hitSize||center.y>innerHeight+hitSize;
+  aircraftButton.tabIndex=aircraftButton.hidden?-1:0;
+  aircraftButton.style.left=`${center.x}px`;aircraftButton.style.top=`${center.y}px`;
+  aircraftButton.style.width=hitSize+'px';aircraftButton.style.height=hitSize+'px';
+  const nose=screenPoint(aircraft.x+aircraft.direction*8,aircraft.y+aircraft.slope*aircraft.direction*8,elevation);
+  const angle=Math.atan2(nose.y-center.y,nose.x-center.x);
+  const aircraftTailY=aircraft.y-aircraft.slope*aircraft.direction*19;
+  const attachY=aircraft.y-aircraft.slope*aircraft.direction*30;
+  const tailY=aircraft.y-aircraft.slope*aircraft.direction*127;
+  const aircraftTail=screenPoint(aircraft.x-aircraft.direction*19,aircraftTailY,elevation-3);
+  const attach=screenPoint(aircraft.x-aircraft.direction*30,attachY,elevation-8);
+  const tail=screenPoint(aircraft.x-aircraft.direction*127,tailY,elevation-17);
+  const dx=tail.x-attach.x,dy=tail.y-attach.y,length=Math.hypot(dx,dy)||1;
+  const normalX=-dy/length,normalY=dx/length;
+  const stuntProgress=clamp((aircraft.x-270)/80,0,1);
+  const stuntActive=aircraft.phase==='cruise'&&aircraft.x>=270&&aircraft.x<=350;
+  const rollPhase=stuntActive?stuntProgress*Math.PI*2:0;
+  const rollCos=Math.cos(rollPhase);
+  const wingScale=stuntActive?Math.max(.14,Math.abs(rollCos)):1;
+  const stuntIntensity=stuntActive?Math.sin(stuntProgress*Math.PI):0;
+  const sway=Math.sin(now/360)*(2+stuntIntensity*5)*scale;
+  aerial.globalCompositeOperation='source-over';
+  aerial.strokeStyle='#25283e';aerial.lineWidth=Math.max(1,scale*1.5);
+  const towing=!['waiting','landed'].includes(aircraft.phase);
+  if(towing){aerial.beginPath();aerial.moveTo(aircraftTail.x,aircraftTail.y);aerial.lineTo(attach.x,attach.y);aerial.stroke();}
+  const halfStart=12*scale,halfEnd=10*scale;
+  const middleX=(attach.x+tail.x)/2+normalX*sway;
+  const middleY=(attach.y+tail.y)/2+normalY*sway;
+  const endSway=sway*1.5;
+  if(towing) aerial.beginPath();
+  if(towing) {
+  aerial.moveTo(attach.x+normalX*halfStart,attach.y+normalY*halfStart);
+  aerial.quadraticCurveTo(middleX+normalX*halfStart,middleY+normalY*halfStart,tail.x+normalX*halfEnd,tail.y+normalY*halfEnd+endSway);
+  aerial.lineTo(tail.x-normalX*halfEnd,tail.y-normalY*halfEnd+endSway);
+  aerial.quadraticCurveTo(middleX-normalX*halfStart,middleY-normalY*halfStart,attach.x-normalX*halfStart,attach.y-normalY*halfStart);
+  aerial.closePath();aerial.fillStyle='#ffda57';aerial.fill();
+  aerial.strokeStyle='#25283e';aerial.stroke();
+  const bannerAngle=Math.atan2(dy,dx);
+  aerial.save();aerial.translate((attach.x+tail.x)/2,(attach.y+tail.y)/2+sway);
+  aerial.rotate(bannerAngle>Math.PI/2||bannerAngle< -Math.PI/2?bannerAngle+Math.PI:bannerAngle);
+  aerial.fillStyle='#25283e';aerial.font=`bold ${Math.max(10,scale*7)}px monospace`;
+  aerial.textAlign='center';aerial.textBaseline='middle';aerial.fillText(aircraft.banner,0,0);
+  aerial.restore();
+  }
+  aerial.save();aerial.translate(center.x,center.y);aerial.rotate(angle);aerial.scale(scale,scale);
+  aerial.save();aerial.scale(1,wingScale);
+  const wing=(x,color)=>{
+    aerial.beginPath();aerial.moveTo(x+5,-24);aerial.lineTo(x-3,-24);aerial.lineTo(x-8,-11);aerial.lineTo(x-8,11);aerial.lineTo(x-3,24);aerial.lineTo(x+5,24);aerial.lineTo(x+2,11);aerial.lineTo(x+2,-11);aerial.closePath();
+    aerial.fillStyle='#25283e';aerial.fill();
+    aerial.beginPath();aerial.moveTo(x+4,-23);aerial.lineTo(x-2,-23);aerial.lineTo(x-6,-11);aerial.lineTo(x-6,11);aerial.lineTo(x-2,23);aerial.lineTo(x+4,23);aerial.lineTo(x+1,11);aerial.lineTo(x+1,-11);aerial.closePath();
+    aerial.fillStyle=color;aerial.fill();
+    aerial.fillStyle='#fff1ce';aerial.fillRect(x-1,-19,2,7);aerial.fillRect(x-1,12,2,7);
+  };
+  aerial.beginPath();aerial.moveTo(-12,-12);aerial.lineTo(-17,-10);aerial.lineTo(-20,-5);aerial.lineTo(-20,5);aerial.lineTo(-17,10);aerial.lineTo(-12,12);aerial.lineTo(-13,5);aerial.lineTo(-13,-5);aerial.closePath();
+  aerial.fillStyle='#25283e';aerial.fill();
+  aerial.fillStyle='#f5f0d6';aerial.fillRect(-17,-8,3,16);
+  const inverted=rollCos<0;
+  wing(3,inverted?'#f5f0d6':'#e9503a');wing(-5,inverted?'#e9503a':'#f5f0d6');
+  aerial.strokeStyle='#25283e';aerial.lineWidth=1.4;
+  aerial.beginPath();aerial.moveTo(-4,-17);aerial.lineTo(1,-17);aerial.moveTo(-4,17);aerial.lineTo(1,17);aerial.stroke();
+  aerial.restore();
+  aerial.beginPath();aerial.moveTo(17,0);aerial.lineTo(10,-2.5);aerial.lineTo(-11,-2);aerial.lineTo(-16,-5);aerial.lineTo(-19,-5);aerial.lineTo(-16,0);aerial.lineTo(-19,5);aerial.lineTo(-16,5);aerial.lineTo(-11,2);aerial.lineTo(10,2.5);aerial.closePath();
+  aerial.fillStyle='#25283e';aerial.fill();
+  aerial.beginPath();aerial.moveTo(15,0);aerial.lineTo(9,-1.4);aerial.lineTo(-11,-1.2);aerial.lineTo(-15,0);aerial.lineTo(-11,1.2);aerial.lineTo(9,1.4);aerial.closePath();
+  aerial.fillStyle='#e9503a';aerial.fill();
+  aerial.fillStyle='#f5f0d6';aerial.fillRect(-10,-.7,20,1.4);
+  aerial.fillStyle='#25283e';aerial.beginPath();aerial.ellipse(2,0,5,2.8,0,0,Math.PI*2);aerial.fill();
+  aerial.fillStyle='#4d9eb7';aerial.strokeStyle='#25283e';aerial.lineWidth=1;
+  aerial.beginPath();aerial.ellipse(2,0,3.5,1.8,0,0,Math.PI*2);aerial.fill();aerial.stroke();
+  for(const side of [-1,1]) {
+    aerial.fillStyle='#25283e';aerial.beginPath();aerial.ellipse(1,side*7,2.6,1.7,0,0,Math.PI*2);aerial.fill();
+    aerial.fillStyle='#f5f0d6';aerial.beginPath();aerial.arc(1,side*7,.8,0,Math.PI*2);aerial.fill();
+  }
+  aerial.fillStyle='#ffd04f';aerial.beginPath();aerial.ellipse(12,0,3,2,0,0,Math.PI*2);aerial.fill();
+  aerial.save();aerial.translate(17,0);aerial.rotate(now/28);
+  aerial.fillStyle='#25283e';aerial.fillRect(-.8,-8,1.6,16);
+  aerial.fillStyle='#fff1ce';aerial.fillRect(-1.5,-7,.7,14);
+  aerial.restore();
+  aerial.restore();
+  if(now<celebrateUntil) {
+    const burst=1+Math.sin(now/90)*.15;
+    const centerX=hero.offsetLeft,centerY=hero.offsetTop-hero.offsetHeight*.55;
+    aerial.fillStyle='#ffd04f';
+    for(const [x,y] of [[-20,-20],[18,-24],[-24,4],[23,2],[0,-34]]) {
+      const size=Math.max(2,scale*2.5*burst);
+      aerial.fillRect(centerX+x*scale-size/2,centerY+y*scale-size/2,size,size);
+    }
+  }
+}
+function drawLighting() {
+  lighting.clearRect(0,0,innerWidth,innerHeight);
+  const now=performance.now();
+  drawTrafficSignals(now);
+  drawAircraft(now);
+  if(!document.body.classList.contains('night')) return;
+  lighting.globalCompositeOperation='screen';
+  for(const vehicle of traffic) {
+    const origin=screenPoint(vehicle.x,vehicle.y);
+    const normalX=-vehicle.dy,normalY=vehicle.dx;
+    for(const side of [-1,1]) {
+      const front=15,lateral=4,elevation=spatial?7.5:0;
+      const lampX=vehicle.x+vehicle.dx*front+normalX*side*lateral;
+      const lampY=vehicle.y+vehicle.dy*front+normalY*side*lateral;
+      const source=screenPoint(lampX,lampY,elevation);
+      const farX=vehicle.x+vehicle.dx*68+normalX*side*18;
+      const farY=vehicle.y+vehicle.dy*68+normalY*side*18;
+      const far=screenPoint(farX,farY);
+      const nearInner=screenPoint(lampX-normalX*side*1.5,lampY-normalY*side*1.5,elevation);
+      const nearOuter=screenPoint(lampX+normalX*side*1.5,lampY+normalY*side*1.5,elevation);
+      const farOuter=screenPoint(farX+normalX*5.5,farY+normalY*5.5);
+      const farInner=screenPoint(farX-normalX*5.5,farY-normalY*5.5);
+      const beam=lighting.createLinearGradient(source.x,source.y,far.x,far.y);
+      beam.addColorStop(0,'rgba(255,246,188,.78)');
+      beam.addColorStop(.35,'rgba(255,231,150,.38)');
+      beam.addColorStop(1,'rgba(255,225,140,0)');
+      lighting.beginPath();
+      lighting.moveTo(nearInner.x,nearInner.y);
+      lighting.lineTo(farOuter.x,farOuter.y);
+      lighting.lineTo(farInner.x,farInner.y);
+      lighting.lineTo(nearOuter.x,nearOuter.y);
+      lighting.closePath();lighting.fillStyle=beam;lighting.fill();
+      const bulb=screenPoint(lampX,lampY,elevation);
+      const radius=Math.max(3,scale*3);
+      const headlight=lighting.createRadialGradient(bulb.x,bulb.y,0,bulb.x,bulb.y,radius);
+      headlight.addColorStop(0,'rgba(255,255,218,.95)');
+      headlight.addColorStop(1,'rgba(255,227,150,0)');
+      lighting.fillStyle=headlight;lighting.fillRect(bulb.x-radius,bulb.y-radius,radius*2,radius*2);
+      lighting.fillStyle='#fffde2';lighting.beginPath();lighting.arc(bulb.x,bulb.y,Math.max(2.5,scale*2.5),0,Math.PI*2);lighting.fill();
+    }
+    lighting.globalCompositeOperation='screen';
+    lighting.fillStyle='rgba(255,233,157,.12)';
+    lighting.beginPath();lighting.arc(origin.x,origin.y,Math.max(8,scale*8),0,Math.PI*2);lighting.fill();
+  }
+  lighting.globalCompositeOperation='source-over';
+}
 function drawTraffic() {
   if(spatial) {
     for(const vehicle of traffic) vehicle.model.position.set(vehicle.x,0,vehicle.y);
+    placeTrafficInspectors();
     renderer.render(scene,camera);
+    drawLighting();
     return;
   }
   road.clearRect(0,0,innerWidth,innerHeight);
@@ -157,12 +542,18 @@ function drawTraffic() {
     road.drawImage(art,-19,-9);
     road.restore();
   }
+  placeTrafficInspectors();
+  drawLighting();
 }
 function paint() {
   const width=innerWidth/scale, height=innerHeight/scale;
   const margin=Math.min(320,width/(spatial?2.4:2));
-  view.x=clamp(view.x,margin,640-margin);
-  view.y=clamp(view.y,Math.min(200,height/2),Math.max(200,400-height/2));
+  const minX=width>=640?Math.max(0,640-width/2-40):margin;
+  const maxX=width>=640?Math.min(640,width/2+40):640-margin;
+  const minY=height>=400?Math.max(0,400-height/2-40):Math.min(200,height/2);
+  const maxY=height>=400?Math.min(400,height/2+40):Math.max(200,400-height/2);
+  view.x=clamp(view.x,minX,maxX);
+  view.y=clamp(view.y,minY,maxY);
   if(renderer){
     if(spatial) {
       const center=172-(view.x-320)*Math.tan(yaw);
@@ -175,6 +566,10 @@ function paint() {
   }
   drawTraffic();
   placeElement(hero,player);
+  collectibles.forEach(({button,x,y},index)=>{
+    button.hidden=foundFragments.has(index);
+    if(!button.hidden) placeElement(button,{x,y});
+  });
   sites.forEach((site,index)=>{
     placeElement(site,{x:places[index].x,y:places[index].y+(spatial?7:16)});
     const label=site.firstElementChild;
@@ -193,9 +588,22 @@ function paint() {
     speech.style.setProperty('--tail',`${hero.offsetLeft-left-10}px`);
   }
 }
+function placeTrafficInspectors() {
+  trafficInspectors.forEach((button,index)=>{
+    const vehicle=traffic[index];
+    button.hidden=false;
+    placeElement(button,{x:vehicle.x,y:vehicle.y-12});
+    const bounds=button.getBoundingClientRect();
+    const visible=bounds.right>0&&bounds.left<innerWidth&&bounds.bottom>0&&bounds.top<innerHeight;
+    button.hidden=!visible;
+    button.tabIndex=visible?0:-1;
+  });
+}
 function resize() {
   trafficLayer.hidden=spatial;
   trafficLayer.width=innerWidth;trafficLayer.height=innerHeight;
+  lightingLayer.width=innerWidth;lightingLayer.height=innerHeight;
+  aircraftLayer.width=innerWidth;aircraftLayer.height=innerHeight;
   road.imageSmoothingEnabled=false;
   scale=Math.max(innerWidth/1280,innerHeight/800,Math.min(innerWidth/640,innerHeight/400),Math.min(innerHeight/460,innerWidth/205));
   if(spatial) scale=Math.max(innerWidth/1080,innerHeight/525,Math.min(innerWidth/700,innerHeight/460));
@@ -211,18 +619,105 @@ function resize() {
 function dismiss() {
   speech.hidden=true;sites.forEach(site=>site.classList.remove('active'));
 }
-function speak() {
-  const lines=stories[destination];
-  find('#cases').hidden=destination!==1;
-  sites[destination].classList.add('active');
-  find('.speaker strong').textContent='Harsh: '+places[destination].name;
-  find('#speech p').innerHTML=lines[page];
-  find('footer span').textContent=`${page+1} / ${lines.length}`;
-  find('#next').textContent=page===lines.length-1?'Done':'Next';
-  speech.hidden=false;find('#speech p').scrollTop=0;
-  paint();tone(720);find('#next').focus({preventScroll:true});
+function setupActivity(index) {
+  const activity=activities[index],options=find('#activity-options');
+  activityState.index=index;activityState.selection.clear();activityState.sequence=[];
+  activityCelebration=false;
+  find('#activity-title').textContent=activity.title;
+  find('#activity-prompt').textContent=activity.prompt;
+  find('#activity-feedback').replaceChildren();
+  options.setAttribute('aria-label',activity.prompt);
+  options.replaceChildren();
+  activity.options.forEach(option=>{
+    const label=typeof option==='string'?option:option.label;
+    const button=document.createElement('button');
+    button.type='button';button.className='activity-choice';button.textContent=label;
+    button.dataset.value=label;button.setAttribute('aria-pressed','false');
+    button.onclick=()=>selectActivityOption(button);
+    options.append(button);
+  });
+  find('#activity-check').hidden=!['quiz','multiselect'].includes(activity.mode);
+  find('#activity-reset').hidden=true;
 }
-find('#next').onclick=()=>{if(++page<stories[destination].length) speak();else dismiss();};
+function openActivity() {
+  if(destination<0||destination>=activities.length||tour.active) return;
+  setupActivity(destination);
+  activityDialog.showModal();
+  find('#activity-options button')?.focus({preventScroll:true});
+}
+function selectActivityOption(button) {
+  const activity=activities[activityState.index],value=button.dataset.value;
+  if(activity.mode==='sequence') {
+    const expected=activity.sequence[activityState.sequence.length];
+    if(value!==expected) {
+      activityState.sequence=[];
+      find('#activity-options').querySelectorAll('button').forEach(option=>{option.disabled=false;option.setAttribute('aria-pressed','false');});
+      find('#activity-feedback').textContent=`That stage comes later. Start with ${activity.sequence[0]}.`;
+    } else {
+      activityState.sequence.push(value);button.disabled=true;button.setAttribute('aria-pressed','true');
+      find('#activity-feedback').textContent=activityState.sequence.length===activity.sequence.length?activity.success:`${activityState.sequence.length} of ${activity.sequence.length} stages traced.`;
+      if(activityState.sequence.length===activity.sequence.length) activityCelebration=true;
+    }
+    find('#activity-reset').hidden=false;
+    return;
+  }
+  if(activity.mode==='multiselect') {
+    if(activityState.selection.has(value)) activityState.selection.delete(value);
+    else activityState.selection.add(value);
+    button.setAttribute('aria-pressed',String(activityState.selection.has(value)));
+    return;
+  }
+  if(activity.mode==='contact') {
+    const feedback=find('#activity-feedback'),link=document.createElement('a');
+    link.href=`mailto:harsh.tiwari.2903@gmail.com?subject=${encodeURIComponent(value)}`;
+    link.textContent='Draft an email';
+    feedback.replaceChildren(document.createTextNode(`Great topic: ${value}. `),link);
+    return;
+  }
+  activityState.selection.clear();activityState.selection.add(value);
+  find('#activity-options').querySelectorAll('button').forEach(option=>option.setAttribute('aria-pressed',String(option===button)));
+}
+find('#activity').onclick=openActivity;
+find('#activity-check').onclick=()=>{
+  const activity=activities[activityState.index];
+  const correct=activity.mode==='quiz'
+    ?activity.options.some(option=>option.label===[...activityState.selection][0]&&option.correct)
+    :activity.expected.length===activityState.selection.size&&activity.expected.every(value=>activityState.selection.has(value));
+  find('#activity-feedback').textContent=correct?'Exactly right. That is the kind of check I use in my work.':'Not quite. Review the choices and try again.';
+  activityCelebration=correct;
+  find('#activity-reset').hidden=false;
+};
+find('#activity-reset').onclick=()=>setupActivity(activityState.index);
+find('#activity-close').onclick=()=>activityDialog.close();
+activityDialog.addEventListener('close',()=>{
+  if(activityCelebration){
+    celebrateUntil=performance.now()+2200;
+    waveUntil=celebrateUntil;
+    tone(1040,.18);
+  }
+  activityCelebration=false;
+});
+function speak() {
+  const lines=tour.active?[tourStories[destination]]:destination===6?bonusStory:stories[destination];
+  find('#cases').hidden=tour.active||destination!==1;
+  find('#activity').hidden=tour.active||destination<0||destination>=activities.length;
+  sites[destination]?.classList.add('active');
+  find('.speaker strong').textContent='Harsh: '+(destination===6?'Data Trail':places[destination].name);
+  find('#speech p').innerHTML=lines[page];
+  clipboardUntil=!tour.active&&destination>=0&&destination<6?performance.now()+3000:0;
+  find('footer span').textContent=tour.active?`Tour stop ${destination+1} / ${tourStories.length}`:`${page+1} / ${lines.length}`;
+  find('#next').textContent=tour.active?'Next stop':page===lines.length-1?'Done':'Next';
+  speech.hidden=false;find('#speech p').scrollTop=0;
+  paint();tone(720);waveUntil=performance.now()+1400;find('#next').focus({preventScroll:true});
+}
+find('#next').onclick=()=>{
+  if(tour.active) {
+    if(tour.paused) return;
+    if(tour.index===tourStories.length-1){endTour();dismiss();}
+    else goTourStop(tour.index+1);
+  } else if(++page<(destination===6?bonusStory:stories[destination]).length) speak();
+  else dismiss();
+};
 find('#close').onclick=dismiss;
 const recordPanel=find('#record');
 const topics=recordPanel.querySelectorAll('.topics button');
@@ -240,7 +735,40 @@ function openWork() {
 find('#work').onclick=openWork;
 find('#cases').onclick=openWork;
 find('#return').onclick=()=>recordPanel.close();
-document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!recordPanel.open){menu(false);dismiss();}});
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&!recordPanel.open&&!activityDialog.open){
+    menu(false);dismiss();
+    if(tour.active){endTour();route=[];destination=-1;moving=false;target.hidden=true;}
+  }
+});
+const keys=new Set();
+const directions={KeyW:[0,-1],KeyA:[-1,0],KeyS:[0,1],KeyD:[1,0]};
+document.addEventListener('keydown',event=>{
+  if(world.inert||!instructions.hidden||recordPanel.open||activityDialog.open||!speech.hidden||event.altKey||event.ctrlKey||event.metaKey) return;
+  if(event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+  if(directions[event.code]) {
+    event.preventDefault();
+    if(!keys.size) {
+      if(tour.active) endTour();
+      route=[];destination=-1;target.hidden=true;menu(false);dismiss();
+      if(document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    }
+    keys.add(event.code);
+    if(!moving){moving=true;last=performance.now();requestAnimationFrame(advance);}
+  } else if(event.key==='Enter' && !event.repeat && !event.target.closest('button, a')) {
+    const nearest=places.reduce((best,place,index)=>{
+      const distance=Math.hypot(player.x-place.x,player.y-(place.y+22));
+      return distance<best.distance?{index,distance}:best;
+    },{index:-1,distance:55});
+    if(nearest.index>=0){event.preventDefault();visit(nearest.index);}
+  }
+});
+document.addEventListener('keyup',event=>keys.delete(event.code));
+window.addEventListener('blur',()=>keys.clear());
+function walkable(x,y) {
+  return x>=8&&x<=632&&y>=36&&y<=392 &&
+    !places.some(place=>Math.abs(place.x-x)<64 && y>place.y-78 && y<place.y+18);
+}
 function pathTo(goal) {
   const grid=4, queue=[player], seen=new Set();
   const snap=value=>Math.round(value/grid)*grid;
@@ -252,9 +780,8 @@ function pathTo(goal) {
     if(remaining<3) break;
     for(const [horizontal,vertical] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]]) {
       const x=snap(point.x)+horizontal*grid,y=snap(point.y)+vertical*grid,key=x+1000*y;
-      if(seen.has(key)||x<8||x>632||y<36||y>392) continue;
+      if(seen.has(key)||!walkable(x,y)) continue;
       seen.add(key);
-      if(places.some(place=>Math.abs(place.x-x)<64 && y>place.y-78 && y<place.y+18)) continue;
       queue.push({x,y,parent:point});
     }
   }
@@ -263,16 +790,62 @@ function pathTo(goal) {
   return result.reverse();
 }
 function walk(goal,index=-1) {
+  keys.clear();
   menu(false);dismiss();destination=index;page=0;tone(410);
   route=pathTo(goal);target.hidden=!route.length;
-  if(index>=0) sites[index].classList.add('active');
+  if(index>=0) sites[index]?.classList.add('active');
   if(!moving){moving=true;last=performance.now();requestAnimationFrame(advance);}
 }
-function visit(index) {walk({x:places[index].x,y:places[index].y+22},index);}
+function visit(index) {
+  if(tour.active) endTour();
+  if(index===6) walk({x:320,y:245},6);
+  else walk({x:places[index].x,y:places[index].y+22},index);
+}
+function goTourStop(index) {
+  tour.index=index;tour.paused=false;
+  find('#tour-pause').textContent='Pause';
+  find('#tour-label').textContent=`Guided tour · stop ${index+1} of ${tourStories.length}`;
+  walk({x:places[index].x,y:places[index].y+22},index);
+}
+function beginTour() {
+  tour.active=true;tour.paused=false;find('#tour-panel').hidden=false;
+  goTourStop(0);
+}
+function endTour() {
+  tour.active=false;tour.paused=false;find('#tour-panel').hidden=true;
+}
+find('#start-tour').onclick=beginTour;
+find('#bonus').onclick=()=>visit(6);
+find('#tour-pause').onclick=()=>{
+  if(!tour.active) return;
+  if(!tour.paused) {
+    const wasWalking=route.length>0;
+    tour.paused=true;find('#tour-pause').textContent='Resume';
+    if(wasWalking){route=[];destination=-1;moving=false;target.hidden=true;}
+  } else {
+    tour.paused=false;find('#tour-pause').textContent='Pause';
+    if(speech.hidden) goTourStop(tour.index);
+  }
+};
+find('#tour-explore').onclick=()=>{
+  endTour();route=[];keys.clear();destination=-1;moving=false;target.hidden=true;dismiss();
+};
 let last, distanceWalked=0;
 function advance(now) {
   let budget=Math.min(50,now-last)*.15;
   last=now;
+  let horizontal=0,vertical=0;
+  for(const key of keys){horizontal+=directions[key][0];vertical+=directions[key][1];}
+  const magnitude=Math.hypot(horizontal,vertical);
+  if(magnitude) {
+    const dx=horizontal/magnitude*budget,dy=vertical/magnitude*budget;
+    if(walkable(player.x+dx,player.y)) player.x+=dx;
+    if(walkable(player.x,player.y+dy)) player.y+=dy;
+    distanceWalked+=budget;
+  }
+  if((magnitude||route.length)&&now-lastFootstep>330) {
+    tone(145,.06);lastFootstep=now;
+  }
   while(route.length && budget>0) {
     const point=route[0],dx=point.x-player.x,dy=point.y-player.y;
     const length=Math.hypot(dx,dy),ratio=Math.min(1,budget/length);
@@ -282,33 +855,58 @@ function advance(now) {
     budget-=length;
   }
   view.x=player.x;view.y=player.y;
-  if(!route.length) distanceWalked=0;
+  for(let index=0;index<collectibles.length;index++) {
+    const fragment=collectibles[index];
+    if(!foundFragments.has(index)&&Math.hypot(player.x-fragment.x,player.y-fragment.y)<12) collect(index);
+  }
+  if(!route.length&&!magnitude) distanceWalked=0;
   const step=Math.floor(distanceWalked/7)%gait.length;
-  sprite(find('#hero canvas'),step,route[0]?.x<player.x);
+  facingLeft=horizontal<0||(!horizontal&&route[0]?.x<player.x);
+  sprite(find('#hero canvas'),step,facingLeft);
+  const walking=!!(magnitude||route.length);
+  hero.classList.toggle('walking',walking);hero.classList.toggle('idle',!walking);
   paint();
-  if(route.length) requestAnimationFrame(advance);
+  if(route.length||keys.size) requestAnimationFrame(advance);
   else {moving=false;target.hidden=true;if(destination>=0) speak();}
 }
 world.onpointerdown=event=>{
   if(!event.isPrimary || event.button!==0) return;
-  drag={x:event.clientX,y:event.clientY,start:view.x,index:event.target.closest('.site')?.dataset.index};
+  if(event.target.closest('.site,.collectible,.traffic-inspector,.aircraft-hitbox')) return;
+  drag={x:event.clientX,y:event.clientY,startX:view.x,startY:view.y,index:event.target.closest('.site')?.dataset.index,collectible:event.target.closest('.collectible')?.dataset.index,vehicle:event.target.closest('.traffic-inspector')?.dataset.index,aircraft:!!event.target.closest('.aircraft-hitbox')};
   world.setPointerCapture(event.pointerId);
 };
 world.onpointermove=event=>{
   if(!drag||!event.isPrimary) return;
-  if(Math.abs(event.clientX-drag.x)>7){drag.panned=true;dismiss();view.x=drag.start+(drag.x-event.clientX)/scale;paint();}
+  const deltaX=drag.x-event.clientX,deltaY=drag.y-event.clientY;
+  if(!drag.panned&&Math.hypot(deltaX,deltaY)>7) {
+    drag.panned=true;route=[];keys.clear();destination=-1;moving=false;target.hidden=true;
+    document.body.classList.add('dragging');menu(false);dismiss();
+  }
+  if(drag.panned) {
+    view.x=drag.startX+deltaX/scale;
+    view.y=drag.startY+deltaY/scale;
+    paint();
+  }
 };
-world.onpointercancel=()=>{drag=null;};
+world.onpointercancel=()=>{drag=null;document.body.classList.remove('dragging');};
 world.onpointerup=event=>{
   if(!drag||!event.isPrimary) return;
   const press=drag;drag=null;
+  document.body.classList.remove('dragging');
   if(press.panned) return;
-  if(press.index!==undefined) visit(Number(press.index));
+  if(press.aircraft) inspectAircraft();
+  else if(press.vehicle!==undefined) inspectVehicle(Number(press.vehicle));
+  else if(press.index!==undefined) visit(Number(press.index));
+  else if(press.collectible!==undefined) collect(Number(press.collectible));
   else if(spatial) {
+    if(tour.active) endTour();
     ray.setFromCamera({x:2*press.x/innerWidth-1,y:1-2*press.y/innerHeight},camera);
     const hit=ray.ray.intersectPlane(streetLevel,new THREE.Vector3());
     walk({x:hit.x,y:hit.z});
-  } else walk({x:view.x+(press.x-innerWidth/2)/scale,y:view.y+(press.y-innerHeight/2)/scale});
+  } else {
+    if(tour.active) endTour();
+    walk({x:view.x+(press.x-innerWidth/2)/scale,y:view.y+(press.y-innerHeight/2)/scale});
+  }
 };
 function setDimension(enabled) {
   spatial=enabled;
@@ -342,7 +940,10 @@ function animateTraffic(now) {
   const elapsed=now-lastTraffic;
   if(elapsed>=1000/30) {
     lastTraffic=now;
-    if(!recordPanel.open) {
+    if(!recordPanel.open&&!activityDialog.open&&!world.inert&&instructions.hidden) {
+      advanceAircraft(Math.min(elapsed,100)/1000);
+      const waving=now<waveUntil,clipboard=now<clipboardUntil,celebrating=now<celebrateUntil;
+      if(waving||clipboard||celebrating) sprite(find('#hero canvas'),0,facingLeft,waving?now/100:0,clipboard,celebrating);
       drive(Math.min(elapsed,100)/1000,player,honk,now);
       if(!moving) drawTraffic();
     }
