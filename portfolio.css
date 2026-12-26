@@ -53,6 +53,9 @@ button.panel:hover,#menu:hover,#next:hover{background:#ffef95;transform:translat
 #directory button{width:100%;padding:10px 5px;justify-content:start;font-weight:bold}
 #directory button:hover{background:var(--gold)}
 #directory #collect-count{margin:8px 5px 2px;font-size:13px;font-weight:bold;color:#4e5261}
+#guided-tour{position:fixed;z-index:6;right:20px;bottom:20px;padding:10px 13px;font-weight:bold;background:var(--gold)}
+#guided-tour:hover{background:#ffef95;transform:translateY(-2px)}
+#guided-tour svg{width:19px;height:19px}
 #tour-panel{position:fixed;z-index:5;left:20px;bottom:20px;display:flex;align-items:center;gap:9px;padding:9px 12px}
 #tour-label{font-weight:bold}
 #tour-panel button{padding:7px 9px;border:2px solid var(--ink);border-radius:4px;background:var(--gold);font-size:13px;font-weight:bold}
@@ -108,7 +111,7 @@ body:has(#speech:not([hidden])) #hero:after{display:none}
 #activity-feedback{min-height:1.4em;margin:12px 0;font-size:14px}
 #activity-feedback a{color:#174d82;font-weight:bold}
 footer span{font:bold 14px monospace}
-@media(max-width:600px){header{inset:10px 10px auto}.badge{padding:5px 9px 5px 5px;gap:6px}.badge canvas{width:42px;height:38px}h1{font-size:17px}.badge span{font-size:12px}nav{gap:7px}#menu{padding:0}#menu span{display:none}#directory{right:10px;top:70px}}
+@media(max-width:600px){header{inset:10px 10px auto}.badge{padding:5px 9px 5px 5px;gap:6px}.badge canvas{width:42px;height:38px}h1{font-size:17px}.badge span{font-size:12px}nav{gap:7px}#menu{padding:0}#menu span{display:none}#directory{right:10px;top:70px}#guided-tour{right:10px;bottom:10px;padding:8px 10px}}
 @media(max-height:520px){#speech{padding:6px 12px}#speech p{margin:4px 0;font-size:14px;max-height:24dvh}header{top:6px}.badge canvas{display:none}.badge{padding:3px 8px}}
 @media(prefers-reduced-motion:reduce){#hero:after,#hero.idle canvas,.collectible{animation:none}body.night #ground,body.night #traffic-layer,body:not(.night) #ground,body:not(.night) #traffic-layer{transition:none}}
 #work{padding:0 12px}

@@ -744,7 +744,7 @@ document.addEventListener('keydown',event=>{
 const keys=new Set();
 const directions={KeyW:[0,-1],KeyA:[-1,0],KeyS:[0,1],KeyD:[1,0]};
 document.addEventListener('keydown',event=>{
-  if(world.inert||!instructions.hidden||recordPanel.open||activityDialog.open||!speech.hidden||event.altKey||event.ctrlKey||event.metaKey) return;
+  if(world.inert||recordPanel.open||activityDialog.open||!speech.hidden||event.altKey||event.ctrlKey||event.metaKey) return;
   if(event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
   if(directions[event.code]) {
     event.preventDefault();
@@ -815,6 +815,7 @@ function endTour() {
   tour.active=false;tour.paused=false;find('#tour-panel').hidden=true;
 }
 find('#start-tour').onclick=beginTour;
+find('#guided-tour').onclick=beginTour;
 find('#bonus').onclick=()=>visit(6);
 find('#tour-pause').onclick=()=>{
   if(!tour.active) return;
@@ -827,9 +828,12 @@ find('#tour-pause').onclick=()=>{
     if(speech.hidden) goTourStop(tour.index);
   }
 };
-find('#tour-explore').onclick=()=>{
+function exploreTown() {
   endTour();route=[];keys.clear();destination=-1;moving=false;target.hidden=true;dismiss();
-};
+  menu(false);
+}
+find('#tour-explore').onclick=exploreTown;
+find('#directory-explore').onclick=exploreTown;
 let last, distanceWalked=0;
 function advance(now) {
   let budget=Math.min(50,now-last)*.15;
@@ -940,7 +944,7 @@ function animateTraffic(now) {
   const elapsed=now-lastTraffic;
   if(elapsed>=1000/30) {
     lastTraffic=now;
-    if(!recordPanel.open&&!activityDialog.open&&!world.inert&&instructions.hidden) {
+    if(!recordPanel.open&&!activityDialog.open&&!world.inert) {
       advanceAircraft(Math.min(elapsed,100)/1000);
       const waving=now<waveUntil,clipboard=now<clipboardUntil,celebrating=now<celebrateUntil;
       if(waving||clipboard||celebrating) sprite(find('#hero canvas'),0,facingLeft,waving?now/100:0,clipboard,celebrating);
