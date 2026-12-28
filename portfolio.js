@@ -71,14 +71,17 @@ const player = {x:320,y:380}, view = {x:320,y:200};
 // amount: 1 = close-up on the character, 0 = normal town view
 const intro = {active:true,started:false,amount:1,zoom:3,line:0,timer:0,typing:false};
 let scale, route = [], destination = -1, page = 0, moving = false, drag, audio, facingLeft=false;
-const tour={active:false,paused:false,index:0};
-const tourStories=[
-  'Start here: I build data pipelines that bring healthcare records together and keep them reliable.',
-  'At ZS Associates, I work on AWS data pipelines and supported the OneKey Email Mastering release.',
-  'I studied Information Technology at Delhi Technological University, with a minor in Cybersecurity.',
-  'LibOnTheGo was a pair of Flutter and Firebase apps for students and library administrators.',
-  'My day-to-day toolkit includes Python, SQL, PySpark, AWS Glue, Airflow and Redshift.',
-  'That is the tour. I am based in Gurugram and always glad to talk about data engineering.'
+const tour={active:false,index:0,follow:false,car:0,done:new Set()};
+const mouse=matchMedia('(hover: hover) and (pointer: fine)').matches;
+const press=mouse?'click':'tap';
+// The guided tour. "action" is what the visitor can try, "done" replaces the text once they do.
+const tourSteps=[
+  {title:'Walk around',action:'move',text:mouse?'Use W A S D, or click anywhere on the ground. Try it now!':'Tap anywhere on the ground to walk there. Try it now!',done:'You are on the move! You can also drag the map to look around.'},
+  {title:'Visit a building',action:'visit',text:mouse?'Click a sign and I will walk over and tell you a story. Standing close and pressing Enter works too.':'Tap a sign and I will walk over and tell you a story.',done:'That is how every building works. Some also have a small activity to try.'},
+  {title:'Collect treasures',action:'collect',text:`Six treasures are hidden on the roads. Walk into one or ${press} it. The slots at the top left keep track, and empty ones give hints.`,done:'Got one! Find all six to unlock a bonus on the Map.'},
+  {title:'Check a car',action:'car',text:`The cars carry data. ${mouse?'Click':'Tap'} the magnifying glass above one to see what is on board.`,done:'Nice catch! Each car has a different message.'},
+  {title:'Read the plane',action:'plane',text:`${mouse?'Click':'Tap'} the plane while it flies over to read its message and change its banner. If you cannot see it, give it a few seconds.`,done:'Message received! Try it again for a new banner.'},
+  {title:'Use the buttons',text:'Map lists every place and has night mode. Work opens my case studies. The others switch between 2D and 3D and turn the sound on or off.'}
 ];
 const bonusStory=['You found all six treasures and unlocked the Data Trail! It leads to the work I enjoy most: tracing records across systems, checking each transformation with SQL and shipping dependable pipelines.'];
 // Collectible treasures. hint shows when an empty slot is tapped, detail when the item is found.
@@ -245,8 +248,8 @@ lucide.createIcons();
 const welcome=find('#welcome'), instructions=find('#instructions');
 if(matchMedia('(hover: hover) and (pointer: fine)').matches) {
   welcome.querySelector('small').textContent='Click to enter';
-  instructions.querySelector('p').innerHTML='Use WASD to move and Enter near a building.<br>Find six hidden treasures, or open Map for the tour.';
-} else instructions.querySelector('p').innerHTML='Tap to move and tap buildings to explore.<br>Find six hidden treasures, or open Map for the tour.';
+  instructions.querySelector('p').innerHTML='Use WASD to move and Enter near a building.<br>Find six hidden treasures, or take the guided tour.';
+} else instructions.querySelector('p').innerHTML='Tap to move and tap buildings to explore.<br>Find six hidden treasures, or take the guided tour.';
 welcome.onclick=()=>{
   audio=new AudioContext();
   welcome.classList.add('opening');
@@ -384,6 +387,7 @@ function showDiscovery(title,message) {
   discoveryTimer=setTimeout(()=>{notice.hidden=true;},4200);
 }
 function inspectVehicle(index) {
+  tourDid('car');
   menu(false);
   facingLeft=traffic[index].x<player.x;
   waveUntil=performance.now()+1600;
@@ -391,6 +395,7 @@ function inspectVehicle(index) {
   tone(650,.1);
 }
 function inspectAircraft() {
+  tourDid('plane');
   flightMessageIndex=(flightMessageIndex+1)%flightBanners.length;
   aircraft.banner=flightBanners[flightMessageIndex];
   aircraftButton.setAttribute('aria-label',`Read plane banner: ${aircraft.banner}`);
@@ -400,6 +405,7 @@ function inspectAircraft() {
 function collect(index) {
   if(foundFragments.has(index)) return;
   foundFragments.add(index);
+  tourDid('collect');
   const fragment=collectibles[index];
   const from=fragment.button.getBoundingClientRect();
   fragment.button.hidden=true;
@@ -707,11 +713,12 @@ function paint() {
   const maxY=height>=400?Math.min(400,height/2+40):Math.max(200,400-height/2);
   if(!intro.amount) {
     view.x=clamp(view.x,minX,maxX);
-    view.y=clamp(view.y,minY,maxY);
+    const lift=tourLift();
+    view.y=clamp(view.y,minY,lift?Math.max(maxY,Math.min(maxY+lift,600-height/2)):maxY);
   }
   if(renderer){
     if(spatial) {
-      const center=intro.amount?view.y:172-(view.x-320)*Math.tan(yaw);
+      const center=intro.amount?view.y:172+tourLift()*.8-(view.x-320)*Math.tan(yaw);
       camera.position.set(0,0,500).applyQuaternion(camera.quaternion).add(new THREE.Vector3(view.x,0,center));
     } else camera.position.set(view.x,400,view.y);
     if(!spatial) renderer.render(scene,camera);
@@ -809,7 +816,7 @@ function setupActivity(index) {
   find('#activity-reset').hidden=true;
 }
 function openActivity() {
-  if(destination<0||destination>=activities.length||tour.active) return;
+  if(destination<0||destination>=activities.length) return;
   setupActivity(destination);
   activityDialog.showModal();
   find('#activity-options button')?.focus({preventScroll:true});
@@ -867,25 +874,22 @@ activityDialog.addEventListener('close',()=>{
   activityCelebration=false;
 });
 function speak() {
-  const lines=tour.active?[tourStories[destination]]:destination===6?bonusStory:stories[destination];
-  find('#cases').hidden=tour.active||destination!==1;
-  find('#activity').hidden=tour.active||destination<0||destination>=activities.length;
+  tourDid('visit');
+  const lines=destination===6?bonusStory:stories[destination];
+  find('#cases').hidden=destination!==1;
+  find('#activity').hidden=destination<0||destination>=activities.length;
   sites[destination]?.classList.add('active');
   find('.speaker strong').textContent='Harsh: '+(destination===6?'Data Trail':places[destination].name);
   find('#speech p').innerHTML=lines[page];
-  clipboardUntil=!tour.active&&destination>=0&&destination<6?performance.now()+3000:0;
-  find('footer span').textContent=tour.active?`Tour stop ${destination+1} / ${tourStories.length}`:`${page+1} / ${lines.length}`;
-  find('#next').textContent=tour.active?'Next stop':page===lines.length-1?'Done':'Next';
+  clipboardUntil=destination>=0&&destination<6?performance.now()+3000:0;
+  find('footer span').textContent=`${page+1} / ${lines.length}`;
+  find('#next').textContent=page===lines.length-1?'Done':'Next';
   speech.hidden=false;find('#speech p').scrollTop=0;
   paint();tone(720);waveUntil=performance.now()+1400;find('#next').focus({preventScroll:true});
 }
 find('#next').onclick=()=>{
   if(intro.active) {introNext();return;}
-  if(tour.active) {
-    if(tour.paused) return;
-    if(tour.index===tourStories.length-1){endTour();dismiss();}
-    else goTourStop(tour.index+1);
-  } else if(++page<(destination===6?bonusStory:stories[destination]).length) speak();
+  if(++page<(destination===6?bonusStory:stories[destination]).length) speak();
   else dismiss();
 };
 find('#close').onclick=()=>intro.active?endIntro():dismiss();
@@ -908,8 +912,9 @@ find('#return').onclick=()=>recordPanel.close();
 document.addEventListener('keydown',event=>{
   if(event.key==='Escape'&&intro.active) {endIntro();return;}
   if(event.key==='Escape'&&!recordPanel.open&&!activityDialog.open){
-    menu(false);dismiss();
-    if(tour.active){endTour();route=[];destination=-1;moving=false;target.hidden=true;}
+    menu(false);
+    if(!speech.hidden) dismiss();
+    else if(tour.active) endTour();
   }
 });
 const keys=new Set();
@@ -920,7 +925,7 @@ document.addEventListener('keydown',event=>{
   if(directions[event.code]) {
     event.preventDefault();
     if(!keys.size) {
-      if(tour.active) endTour();
+      tour.follow=false;tourDid('move');
       route=[];destination=-1;target.hidden=true;menu(false);dismiss();
       if(document.activeElement instanceof HTMLElement) document.activeElement.blur();
     }
@@ -961,49 +966,114 @@ function pathTo(goal) {
   return result.reverse();
 }
 function walk(goal,index=-1) {
-  keys.clear();
+  keys.clear();tour.follow=false;tourDid('move');
   menu(false);dismiss();destination=index;page=0;tone(410);
   route=pathTo(goal);target.hidden=!route.length;
   if(index>=0) sites[index]?.classList.add('active');
   if(!moving){moving=true;last=performance.now();requestAnimationFrame(advance);}
 }
 function visit(index) {
-  if(tour.active) endTour();
   if(index===6) walk({x:320,y:245},6);
   else walk({x:places[index].x,y:places[index].y+22},index);
 }
-function goTourStop(index) {
-  tour.index=index;tour.paused=false;
-  find('#tour-pause').textContent='Pause';
-  find('#tour-label').textContent=`Guided tour · stop ${index+1} of ${tourStories.length}`;
-  walk({x:places[index].x,y:places[index].y+22},index);
+function nearest(points) {
+  return points.reduce((best,point)=>Math.hypot(point.x-player.x,point.y-player.y)<Math.hypot(best.x-player.x,best.y-player.y)?point:best);
+}
+// What the current step points at: an element to ring and a spot on the map to show.
+function tourTarget() {
+  const action=tourSteps[tour.index].action;
+  if(action==='move') return {element:hero,spot:player};
+  if(action==='visit') return {element:sites[0].firstElementChild,spot:places[0]};
+  if(action==='collect') {
+    const left=collectibles.filter((item,index)=>!foundFragments.has(index));
+    if(!left.length) return {element:find('#slots')};
+    const item=left.includes(tour.item)?tour.item:tour.item=nearest(left);
+    return {element:item.button,spot:item};
+  }
+  if(action==='car') return {element:trafficInspectors[tour.car],spot:traffic[tour.car],moves:true};
+  if(action==='plane') return {element:aircraftButton,spot:{x:aircraft.x,y:aircraft.y-aircraft.altitude*70/150},moves:true};
+  return {element:find('nav')};
+}
+// On narrow screens the tour card covers the bottom of the map, so the view shifts up by its height.
+function tourLift() {
+  return tour.active&&innerWidth<=700?find('#tour-panel').offsetHeight/scale/(spatial?Math.sin(tilt):1):0;
+}
+function updateTour() {
+  const ring=find('#tour-ring');
+  if(!tour.active) {ring.hidden=true;return;}
+  // Keep the card out of the way of an open speech bubble.
+  find('#tour-panel').classList.toggle('left',!speech.hidden&&speech.getBoundingClientRect().right>innerWidth-380);
+  const {element}=tourTarget(),box=element.getBoundingClientRect(),nav=find('nav').getBoundingClientRect();
+  const x=box.left+box.width/2,y=box.top+box.height/2;
+  const covered=element===aircraftButton&&x>nav.left-20&&y<nav.bottom+10;
+  ring.hidden=!box.width||covered||!speech.hidden||tour.done.has(tour.index);
+  if(ring.hidden) return;
+  const gap=7;
+  ring.style.left=box.left-gap+'px';ring.style.top=box.top-gap+'px';
+  ring.style.width=box.width+gap*2+'px';ring.style.height=box.height+gap*2+'px';
+}
+function followTour() {
+  if(!tour.active||!tour.follow||moving||drag||!speech.hidden) return;
+  const {spot,moves}=tourTarget();
+  if(!spot) {tour.follow=false;return;}
+  const ease=reduced.matches?1:.12,before={...view};
+  view.x+=(spot.x-view.x)*ease;view.y+=(spot.y+tourLift()/2-view.y)*ease;
+  paint();
+  if(!moves&&Math.hypot(view.x-before.x,view.y-before.y)<.05) tour.follow=false;
+}
+function showTourStep(index) {
+  const step=tourSteps[index],done=tour.done.has(index);
+  tour.index=index;
+  find('#tour-title').textContent=step.title;
+  find('#tour-text').textContent=done?step.done:step.text;
+  find('#tour-count').textContent=`${index+1} / ${tourSteps.length}`;
+  find('#tour-back').hidden=index===0;
+  find('#tour-next').textContent=index===tourSteps.length-1?'Finish':done||!step.action?'Next':'Skip';
+  find('#tour-panel').classList.toggle('done',done);
+}
+function goTourStep(index) {
+  dismiss();menu(false);
+  tour.item=null;
+  // Pick a car on the main road, since those stay clear of the tour card on phones.
+  const mainRoad=traffic.filter(vehicle=>!vehicle.dy);
+  tour.car=traffic.indexOf(nearest(mainRoad.length?mainRoad:traffic));
+  find('#discovery').hidden=true;
+  tour.follow=true;
+  showTourStep(index);updateTour();
+}
+function tourDid(action) {
+  if(!tour.active||tourSteps[tour.index].action!==action||tour.done.has(tour.index)) return;
+  tour.done.add(tour.index);tour.follow=false;
+  showTourStep(tour.index);
 }
 function beginTour() {
-  tour.active=true;tour.paused=false;find('#tour-panel').hidden=false;
-  goTourStop(0);
+  exploreTown();
+  tour.active=true;tour.done.clear();
+  instructions.hidden=true;find('#tour-panel').hidden=false;
+  document.body.classList.add('touring');
+  goTourStep(0);
+  find('#tour-next').focus({preventScroll:true});
 }
 function endTour() {
-  tour.active=false;tour.paused=false;find('#tour-panel').hidden=true;
+  tour.active=false;tour.follow=false;find('#tour-panel').hidden=true;
+  document.body.classList.remove('touring');
+  updateTour();
+  if(!moving) paint();
 }
 find('#start-tour').onclick=beginTour;
 find('#guided-tour').onclick=beginTour;
-find('#bonus').onclick=()=>visit(6);
-find('#tour-pause').onclick=()=>{
-  if(!tour.active) return;
-  if(!tour.paused) {
-    const wasWalking=route.length>0;
-    tour.paused=true;find('#tour-pause').textContent='Resume';
-    if(wasWalking){route=[];destination=-1;moving=false;target.hidden=true;}
-  } else {
-    tour.paused=false;find('#tour-pause').textContent='Pause';
-    if(speech.hidden) goTourStop(tour.index);
-  }
+find('#tour-end').onclick=endTour;
+find('#tour-back').onclick=()=>goTourStep(tour.index-1);
+find('#tour-next').onclick=()=>{
+  if(tour.index<tourSteps.length-1) {goTourStep(tour.index+1);return;}
+  endTour();
+  showDiscovery('You are all set!','Enjoy exploring my world.');
 };
+find('#bonus').onclick=()=>visit(6);
 function exploreTown() {
   endTour();route=[];keys.clear();destination=-1;moving=false;target.hidden=true;dismiss();
   menu(false);
 }
-find('#tour-explore').onclick=exploreTown;
 find('#directory-explore').onclick=exploreTown;
 let last, distanceWalked=0;
 function advance(now) {
@@ -1029,7 +1099,7 @@ function advance(now) {
     if(ratio===1) route.shift();
     budget-=length;
   }
-  view.x=player.x;view.y=player.y;
+  view.x=player.x;view.y=player.y+tourLift()/2;
   touchCollectibles();
   if(!route.length&&!magnitude) distanceWalked=0;
   const step=Math.floor(distanceWalked/7)%gait.length;
@@ -1051,7 +1121,7 @@ world.onpointermove=event=>{
   if(!drag||!event.isPrimary) return;
   const deltaX=drag.x-event.clientX,deltaY=drag.y-event.clientY;
   if(!drag.panned&&Math.hypot(deltaX,deltaY)>7) {
-    drag.panned=true;route=[];keys.clear();destination=-1;moving=false;target.hidden=true;
+    drag.panned=true;tour.follow=false;route=[];keys.clear();destination=-1;moving=false;target.hidden=true;
     document.body.classList.add('dragging');menu(false);dismiss();
   }
   if(drag.panned) {
@@ -1071,12 +1141,10 @@ world.onpointerup=event=>{
   else if(press.index!==undefined) visit(Number(press.index));
   else if(press.collectible!==undefined) collect(Number(press.collectible));
   else if(spatial) {
-    if(tour.active) endTour();
     ray.setFromCamera({x:2*press.x/innerWidth-1,y:1-2*press.y/innerHeight},camera);
     const hit=ray.ray.intersectPlane(streetLevel,new THREE.Vector3());
     walk({x:hit.x,y:hit.z});
   } else {
-    if(tour.active) endTour();
     walk({x:view.x+(press.x-innerWidth/2)/scale,y:view.y+(press.y-innerHeight/2)/scale});
   }
 };
@@ -1120,7 +1188,9 @@ function animateTraffic(now) {
       posing=waving||clipboard||celebrating;
       drive(Math.min(elapsed,100)/1000,player,honk,now);
       if(!world.inert) animateCollectibles(now);
+      followTour();
       if(!moving) drawTraffic();
+      updateTour();
     }
   }
   requestAnimationFrame(animateTraffic);
