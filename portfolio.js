@@ -80,15 +80,36 @@ const tourStories=[
   'My day-to-day toolkit includes Python, SQL, PySpark, AWS Glue, Airflow and Redshift.',
   'That is the tour. I am based in Gurugram and always glad to talk about data engineering.'
 ];
-const bonusStory=['You found the Data Trail. The fragments point to the work I enjoy most: tracing records across systems, checking each transformation with SQL and shipping dependable pipelines.'];
+const bonusStory=['You found all six treasures and unlocked the Data Trail! It leads to the work I enjoy most: tracing records across systems, checking each transformation with SQL and shipping dependable pipelines.'];
+// Collectible treasures. hint shows when an empty slot is tapped, detail when the item is found.
 const fragments=[
-  {x:60,y:200,icon:'database',name:'Source record',detail:'I validated more than 22,000 provider profiles during integration testing.'},
-  {x:580,y:200,icon:'key-round',name:'Reconciliation key',detail:'I use SQL to reconcile identifiers as records move between systems.'},
-  {x:215,y:60,icon:'workflow',name:'Pipeline stage',detail:'I build AWS and Airflow workflows that move healthcare data into analytics.'},
-  {x:425,y:60,icon:'cloud',name:'AWS transform',detail:'I use AWS Glue, Lambda, and EMR to transform data in ETL pipelines.'},
-  {x:215,y:340,icon:'badge-check',name:'Quality check',detail:'SQL checks help me reconcile keys and verify how records change.'},
-  {x:425,y:340,icon:'database',name:'Warehouse load',detail:'I work with Amazon S3, EMR, and Redshift across data lakes and warehouses.'}
+  {x:60,y:200,art:'key',name:'Golden key',hint:'Something shiny is on the road at the far west side.',detail:'I use SQL to reconcile identifiers as records move between systems.'},
+  {x:215,y:60,art:'cloud',name:'AWS cloud',hint:'Look up the road between About Me and Experience.',detail:'I use AWS Glue, Lambda and EMR to transform data, with Airflow running the schedule.'},
+  {x:425,y:60,art:'cap',name:'Graduation cap',hint:'Look up the road between Experience and Education.',detail:'I studied Information Technology at Delhi Technological University, with a minor in Cybersecurity.'},
+  {x:215,y:340,art:'book',name:'Library book',hint:'Look down the road between Projects and Skills.',detail:'My LibOnTheGo app let students borrow books by scanning a barcode.'},
+  {x:425,y:340,art:'database',name:'Full database',hint:'Look down the road between Skills and Contact.',detail:'I work with Amazon S3, EMR and Redshift across data lakes and warehouses.'},
+  {x:580,y:200,art:'ghost',name:'You caught Null!',label:'Null, the runaway record',hint:'Null is wandering the road on the far east side.',detail:'Missing values like to hide. I use SQL checks to track them down.',roam:36}
 ];
+const itemColors={k:'#25283e',w:'#fff9df',g:'#ffda57',o:'#d9962c',t:'#52bdaf',T:'#2f8a80',n:'#4a68cc',N:'#30468f',l:'#b9dcec',r:'#e9503a',R:'#a83227',v:'#d9d2f5',V:'#a99bdc'};
+const itemArt={
+  key:['.....kkkkk......','....kgggggk.....','...kggkkkggk....','...kgk...kgk....','...kgk...kgk....','...kggkkkgok....','....kgggook.....','.....kkgkk......','......kgk.......','......kgkkk.....','......kggok.....','......kgkk......','......kgkkk.....','......kggok.....','......kgkk......','......kkk.......'],
+  cloud:['................','.....kkkk.......','....kwwwwkkk....','...kwwwwwwwwk...','.kkwwwwwwwwwkk..','kwwwwwwwwwwwwwk.','kwwwwwwwwwwwwwlk','kwwwwwwwwwwwwwlk','kllwwwwwwwwwllk.','.kkkkkkkkkkkkk..'],
+  cap:['................','.......kk.......','.....kknnkk.....','...kknnnnnnkk...','.kknnnnggnnnnkk.','knnnnnnnnggnnnnk','.kknnnnnnnnggkk.','...kknnnnnnkgk..','...kNkknnkkkgk..','...kNNNkkNNkgk..','...kNNNNNNNkgk..','...kNNNNNNNkggk.','....kNNNNNk.kgk.','.....kkkkk..kkk.'],
+  book:['................','..kkkkkkkkkkkk..','.kRrrrrrrrrrrk..','.kRrrrrrrrrrrk..','.kRrwwwwwwwrrk..','.kRrwkwkkwkrrk..','.kRrwkwkkwkrrk..','.kRrwkwkkwkrrk..','.kRrwwwwwwwrrk..','.kRrrrrrrrrrrk..','.kRrrrggggrrrk..','.kRrrrrrrrrrrk..','.kRkkkkkkkkkkk..','.kRwwwwwwwwwwk..','..kkkkkkkkkkkk..'],
+  database:['...kkkkkkkkkk...','..kttttttttttk..','.kttttttttttttk.','.kTttttttttttTk.','.kkTTTTTTTTTTkk.','.ktkkkkkkkkkktk.','.kttttttttttttk.','.ktttttttttgttk.','.kTttttttttttTk.','.kkTTTTTTTTTTkk.','.ktkkkkkkkkkktk.','.kttttttttttttk.','.ktttttttttgttk.','.kTttttttttttTk.','..kTTTTTTTTTTk..','...kkkkkkkkkk...'],
+  ghost:['................','....kkkkkkkk....','...kvvvvvvvvk...','..kvvvvvvvvvvk..','..kvkkvvvvkkvk..','..kvkwvvvvkwvk..','..kvvvvvvvvvvk..','..kvvvvkkvvvvk..','..kvvvvkkvvvvk..','..kvvvvvvvvvvk..','..kVvvvvvvvvVk..','..kVvvvvvvvvVk..','..kVVvVvvVvVVk..','..kVkkVVVVkkVk..','..kk..kkkk..kk..']
+};
+const gears=[['..kkk..','kkgggkk','kgggggk','kggkggk','kgggggk','kkgggkk','..kkk..'],['.kk.kk.','kgkkkgk','kkgggkk','.kgkgk.','kkgggkk','kgkkkgk','.kk.kk.']];
+function drawItem(canvas,art,frame=0) {
+  canvas.width=canvas.height=18;
+  const brush=canvas.getContext('2d'),pixels=[];
+  const add=(rows,left,top)=>rows.forEach((row,y)=>[...row].forEach((pixel,x)=>{if(itemColors[pixel]) pixels.push([x+left,y+top,itemColors[pixel]]);}));
+  add(itemArt[art],1,1);
+  if(art==='cloud') add(gears[frame%2],6,8);
+  brush.fillStyle='#fff9df';
+  for(const [x,y] of pixels) {brush.fillRect(x-1,y,3,1);brush.fillRect(x,y-1,1,3);}
+  for(const [x,y,color] of pixels) {brush.fillStyle=color;brush.fillRect(x,y,1,1);}
+}
 const vehicleDetails=[
   'A source record is on its way to standardization before it joins the shared data model.',
   'This batch is carrying healthcare profiles; I check record counts before downstream loads.',
@@ -146,13 +167,73 @@ const collectibles=fragments.map((fragment,index)=>{
   const button=document.createElement('button');
   button.className='collectible';
   button.type='button';
-  button.setAttribute('aria-label',`Collect ${fragment.name}`);
-  button.innerHTML=icon(fragment.icon);
+  button.classList.add(fragment.art);
+  button.setAttribute('aria-label',`Collect ${fragment.label||fragment.name}`);
+  const picture=document.createElement('canvas');
+  drawItem(picture,fragment.art);button.append(picture);
   button.dataset.index=index;
   find('#sites').append(button);
   button.onclick=()=>collect(index);
-  return {...fragment,button};
+  const slot=document.createElement('button'),mini=document.createElement('canvas');
+  slot.type='button';slot.title=slot.ariaLabel=`Treasure ${index+1}: not found yet`;
+  drawItem(mini,fragment.art);slot.append(mini);
+  slot.onclick=()=>foundFragments.has(index)?showDiscovery(fragment.label||fragment.name,fragment.detail):showDiscovery('Not found yet.',fragment.hint);
+  find('#slots').append(slot);
+  return {...fragment,home:fragment.x,button,picture,slot};
 });
+function placeCollectibles() {
+  collectibles.forEach(({button,x,y},index)=>{
+    button.hidden=foundFragments.has(index);
+    if(!button.hidden) placeElement(button,{x,y});
+  });
+}
+function touchCollectibles() {
+  collectibles.forEach((item,index)=>{
+    if(!foundFragments.has(index)&&Math.hypot(player.x-item.x,player.y-item.y)<12) collect(index);
+  });
+}
+let gearFrame=0;
+function animateCollectibles(now) {
+  if(reduced.matches) return;
+  const frame=Math.floor(now/350)%2;
+  for(const item of collectibles) {
+    if(item.button.hidden) continue;
+    if(item.roam) {
+      item.x=item.home+Math.sin(now/1900)*item.roam;
+      item.picture.style.scale=Math.cos(now/1900)<0?'-1 1':'1 1';
+    }
+    if(item.art==='cloud'&&frame!==gearFrame) drawItem(item.picture,'cloud',frame);
+  }
+  gearFrame=frame;
+  if(!moving) {placeCollectibles();touchCollectibles();}
+}
+function celebrateItem(item,from) {
+  const {slot}=item;
+  const land=()=>{
+    slot.classList.add('found');slot.title=slot.ariaLabel=item.label||item.name;
+    tone(1320,.2);
+  };
+  if(reduced.matches) {land();return;}
+  const centerX=from.left+from.width/2,centerY=from.top+from.height/2;
+  for(let index=0;index<16;index++) {
+    const spark=document.createElement('i'),size=index%3?6:10;
+    spark.className='spark';
+    spark.style.cssText=`left:${centerX-size/2}px;top:${centerY-size/2}px;width:${size}px;height:${size}px;background:${['#ffda57','#fff9df','#52bdaf','#e9503a'][index%4]}`;
+    document.body.append(spark);
+    const angle=index/16*Math.PI*2,reach=45+index*29%45;
+    spark.animate([{transform:'none',opacity:1},{transform:`translate(${Math.cos(angle)*reach}px,${Math.sin(angle)*reach+14}px) rotate(180deg) scale(.2)`,opacity:0}],{duration:520+index%4*90,easing:'cubic-bezier(.1,.7,.4,1)',fill:'forwards'}).onfinish=()=>spark.remove();
+  }
+  const flyer=document.createElement('canvas'),to=slot.getBoundingClientRect();
+  drawItem(flyer,item.art);flyer.className='flyer';
+  flyer.style.cssText=`left:${centerX-22}px;top:${centerY-22}px`;
+  document.body.append(flyer);
+  const moveX=to.left+to.width/2-centerX,moveY=to.top+to.height/2-centerY;
+  flyer.animate([
+    {transform:'scale(.8)'},
+    {transform:'translateY(-26px) scale(1.7)',offset:.3,easing:'cubic-bezier(.5,0,.8,.6)'},
+    {transform:`translate(${moveX}px,${moveY}px) scale(.55)`}
+  ],{duration:850,easing:'ease-out'}).onfinish=()=>{flyer.remove();land();};
+}
 const aircraftButton=document.createElement('button');
 aircraftButton.className='aircraft-hitbox';
 aircraftButton.type='button';
@@ -164,8 +245,8 @@ lucide.createIcons();
 const welcome=find('#welcome'), instructions=find('#instructions');
 if(matchMedia('(hover: hover) and (pointer: fine)').matches) {
   welcome.querySelector('small').textContent='Click to enter';
-  instructions.querySelector('p').innerHTML='Use WASD to move and Enter near a building.<br>Find data fragments, or open Map for the tour.';
-} else instructions.querySelector('p').innerHTML='Tap to move and tap buildings to explore.<br>Find data fragments, or open Map for the tour.';
+  instructions.querySelector('p').innerHTML='Use WASD to move and Enter near a building.<br>Find six hidden treasures, or open Map for the tour.';
+} else instructions.querySelector('p').innerHTML='Tap to move and tap buildings to explore.<br>Find six hidden treasures, or open Map for the tour.';
 welcome.onclick=()=>{
   audio=new AudioContext();
   welcome.classList.add('opening');
@@ -320,13 +401,19 @@ function collect(index) {
   if(foundFragments.has(index)) return;
   foundFragments.add(index);
   const fragment=collectibles[index];
+  const from=fragment.button.getBoundingClientRect();
   fragment.button.hidden=true;
-  find('#collect-count').textContent=`${foundFragments.size} / ${collectibles.length} data fragments`;
+  celebrateItem(fragment,from);
+  find('#collect-count').textContent=`${foundFragments.size} / ${collectibles.length} treasures`;
   showDiscovery(fragment.name,fragment.detail);
-  tone(980,.12);
+  tone(780,.1);setTimeout(()=>tone(1040,.12),90);
   if(foundFragments.size===collectibles.length) {
     find('#bonus').hidden=false;
-    showDiscovery('Data Trail unlocked','Open Map to visit your bonus destination.');
+    celebrateUntil=waveUntil=performance.now()+2600;
+    setTimeout(()=>{
+      find('#slots').classList.add('complete');
+      showDiscovery('Data Trail unlocked!','Open Map to visit your bonus destination.');
+    },4300);
   }
 }
 function honk() {
@@ -634,10 +721,7 @@ function paint() {
   }
   drawTraffic();
   placeElement(hero,player);
-  collectibles.forEach(({button,x,y},index)=>{
-    button.hidden=foundFragments.has(index);
-    if(!button.hidden) placeElement(button,{x,y});
-  });
+  placeCollectibles();
   sites.forEach((site,index)=>{
     placeElement(site,{x:places[index].x,y:places[index].y+(spatial?7:16)});
     const label=site.firstElementChild;
@@ -946,10 +1030,7 @@ function advance(now) {
     budget-=length;
   }
   view.x=player.x;view.y=player.y;
-  for(let index=0;index<collectibles.length;index++) {
-    const fragment=collectibles[index];
-    if(!foundFragments.has(index)&&Math.hypot(player.x-fragment.x,player.y-fragment.y)<12) collect(index);
-  }
+  touchCollectibles();
   if(!route.length&&!magnitude) distanceWalked=0;
   const step=Math.floor(distanceWalked/7)%gait.length;
   facingLeft=horizontal<0||(!horizontal&&route[0]?.x<player.x);
@@ -1038,6 +1119,7 @@ function animateTraffic(now) {
       else if(posing&&!moving) sprite(find('#hero canvas'),0,facingLeft);
       posing=waving||clipboard||celebrating;
       drive(Math.min(elapsed,100)/1000,player,honk,now);
+      if(!world.inert) animateCollectibles(now);
       if(!moving) drawTraffic();
     }
   }
