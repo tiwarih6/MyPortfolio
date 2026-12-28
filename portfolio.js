@@ -654,23 +654,27 @@ function drawLighting() {
       const lampX=vehicle.x+vehicle.dx*front+normalX*side*lateral;
       const lampY=vehicle.y+vehicle.dy*front+normalY*side*lateral;
       const source=screenPoint(lampX,lampY,elevation);
-      const farX=vehicle.x+vehicle.dx*68+normalX*side*18;
-      const farY=vehicle.y+vehicle.dy*68+normalY*side*18;
-      const far=screenPoint(farX,farY);
-      const nearInner=screenPoint(lampX-normalX*side*1.5,lampY-normalY*side*1.5,elevation);
-      const nearOuter=screenPoint(lampX+normalX*side*1.5,lampY+normalY*side*1.5,elevation);
-      const farOuter=screenPoint(farX+normalX*5.5,farY+normalY*5.5);
-      const farInner=screenPoint(farX-normalX*5.5,farY-normalY*5.5);
+      // Low beam: nearly straight ahead, so it stays on the road. Nested cones give it a soft edge.
+      const reach=66,aim=5;
+      const far=screenPoint(vehicle.x+vehicle.dx*reach+normalX*side*aim,vehicle.y+vehicle.dy*reach+normalY*side*aim);
       const beam=lighting.createLinearGradient(source.x,source.y,far.x,far.y);
-      beam.addColorStop(0,'rgba(255,246,188,.78)');
-      beam.addColorStop(.35,'rgba(255,231,150,.38)');
+      beam.addColorStop(0,'rgba(255,244,190,.34)');
+      beam.addColorStop(.4,'rgba(255,232,155,.15)');
       beam.addColorStop(1,'rgba(255,225,140,0)');
-      lighting.beginPath();
-      lighting.moveTo(nearInner.x,nearInner.y);
-      lighting.lineTo(farOuter.x,farOuter.y);
-      lighting.lineTo(farInner.x,farInner.y);
-      lighting.lineTo(nearOuter.x,nearOuter.y);
-      lighting.closePath();lighting.fillStyle=beam;lighting.fill();
+      lighting.fillStyle=beam;
+      for(const spread of [8,6.2,4.4,2.6]) {
+        // Both ends use the same left/right direction. Mixing them up makes the cone cross over itself.
+        const edge=(along,across)=>screenPoint(vehicle.x+vehicle.dx*along+normalX*across,vehicle.y+vehicle.dy*along+normalY*across);
+        const nearLeft=screenPoint(lampX-normalX*1.4,lampY-normalY*1.4,elevation);
+        const nearRight=screenPoint(lampX+normalX*1.4,lampY+normalY*1.4,elevation);
+        const farLeft=edge(reach-6,side*aim-spread),farRight=edge(reach-6,side*aim+spread),tip=edge(reach+6,side*aim);
+        lighting.beginPath();
+        lighting.moveTo(nearLeft.x,nearLeft.y);
+        lighting.lineTo(farLeft.x,farLeft.y);
+        lighting.quadraticCurveTo(tip.x,tip.y,farRight.x,farRight.y);
+        lighting.lineTo(nearRight.x,nearRight.y);
+        lighting.closePath();lighting.fill();
+      }
       const bulb=screenPoint(lampX,lampY,elevation);
       const radius=Math.max(3,scale*3);
       const headlight=lighting.createRadialGradient(bulb.x,bulb.y,0,bulb.x,bulb.y,radius);
