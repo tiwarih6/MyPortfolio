@@ -138,3 +138,10 @@ footer span{font:bold 14px monospace}
 .flow li+li:before{content:'\2192';margin-right:10px;color:#176257}
 @media(max-width:600px){#work{padding:0 7px;font-size:17px}#work svg{display:none}.record-body{padding:14px;scrollbar-gutter:auto}.topics{grid-template-columns:1fr 1fr}.record-head{padding:10px 14px}.flow{display:block}.flow li+li:before{content:'\2193'}.figures strong{font-size:20px}}
 @media(max-width:370px){.badge canvas{display:none}nav{gap:4px}nav button{min-width:38px}footer{gap:4px}#cases{font-size:14px}}
+/* Opening introduction */
+#sites,header,#guided-tour{transition:opacity .5s ease}
+body.intro #sites,body.intro header,body.intro #guided-tour{visibility:hidden;opacity:0}
+body.intro #hero:after{display:none}
+body.intro #speech p{font-size:18px}
+.untyped{opacity:0}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

@@ -6,6 +6,12 @@ const stories = [
   ["I work with Python, SQL and PySpark. I use AWS Glue for data processing, Apache Airflow for scheduling and Amazon Redshift for analytics.", "I work with data models, warehouses and data lakes. My toolkit includes Spark, Hadoop, Amazon S3, EMR and Lambda.", "I check data quality with SQL reconciliation and validate how records change over time using slowly changing dimensions. I also use Git, GitHub, DBeaver, Postman and Jupyter."],
   ["Thanks for visiting! I'm based in Gurugram, Haryana. Want to talk about data engineering or a project? Email me at <a href='mailto:harsh.tiwari.2903@gmail.com'>harsh.tiwari.2903@gmail.com</a>."]
 ];
+// What Harsh says when the site opens. Edit, add or remove lines here.
+const introLines = [
+  "Hi, my name is Harsh, and this is my world!",
+  "I'm a data engineer from Gurugram. Every building here holds a little piece of my story.",
+  "Take a walk, look around and make yourself at home."
+];
 const find = selector => document.querySelector(selector);
 const world = find('#world'), hero = find('#hero'), target = find('#target');
 const speech = find('#speech'), directory = find('#directory'), activityDialog=find('#activity-dialog');
@@ -62,6 +68,8 @@ const yaw=.14, tilt=.88;
 const ray=new THREE.Raycaster();
 const streetLevel=new THREE.Plane(new THREE.Vector3(0,1,0),0);
 const player = {x:320,y:380}, view = {x:320,y:200};
+// amount: 1 = close-up on the character, 0 = normal town view
+const intro = {active:true,started:false,amount:1,zoom:3,line:0,timer:0,typing:false};
 let scale, route = [], destination = -1, page = 0, moving = false, drag, audio, facingLeft=false;
 const tour={active:false,paused:false,index:0};
 const tourStories=[
@@ -160,14 +168,64 @@ if(matchMedia('(hover: hover) and (pointer: fine)').matches) {
 } else instructions.querySelector('p').innerHTML='Tap to move and tap buildings to explore.<br>Find data fragments, or open Map for the tour.';
 welcome.onclick=()=>{
   audio=new AudioContext();
-  aircraft.phase='takeoff';aircraft.phaseTime=0;
-  aircraft.x=airport.runwayEnd-18;aircraft.y=airport.y;aircraft.direction=-1;aircraft.speed=52;aircraft.altitude=8;
   welcome.classList.add('opening');
-  world.inert=false;find('header').inert=false;
-  instructions.hidden=false;
-  find('#close-instructions').focus({preventScroll:true});
   setTimeout(()=>welcome.hidden=true,reduced.matches?0:1000);
+  intro.started=true;
+  waveUntil=performance.now()+3200;
+  intro.timer=setTimeout(introSpeak,reduced.matches?0:900);
 };
+function introSpeak() {
+  const text=introLines[intro.line],paragraph=find('#speech p');
+  // Screen readers get the whole line at once; the typed copy is visual only.
+  const full=document.createElement('span'),typed=document.createElement('span');
+  const shown=document.createElement('span'),rest=document.createElement('span');
+  full.className='sr-only';full.textContent=text;
+  typed.setAttribute('aria-hidden','true');rest.className='untyped';
+  typed.append(shown,rest);paragraph.replaceChildren(full,typed);
+  find('.speaker strong').textContent='Harsh';
+  find('#close').title=find('#close').ariaLabel='Skip introduction';
+  find('#activity').hidden=find('#cases').hidden=true;
+  find('footer span').textContent=`${intro.line+1} / ${introLines.length}`;
+  find('#next').textContent=intro.line===introLines.length-1?"Let's explore":'Next';
+  let count=reduced.matches?text.length:0;
+  const type=()=>{
+    shown.textContent=text.slice(0,count);rest.textContent=text.slice(count);
+    intro.typing=count<text.length;
+    if(!intro.typing) return;
+    if(count%3===0&&text[count]!==' ') tone(300+count%4*35,.05);
+    intro.timer=setTimeout(type,/[,.!?]/.test(text[count++])?190:34);
+  };
+  intro.finishLine=()=>{clearTimeout(intro.timer);count=text.length;type();};
+  type();
+  speech.hidden=false;paint();
+  find('#next').focus({preventScroll:true});
+}
+function introNext() {
+  if(intro.typing) intro.finishLine();
+  else if(++intro.line<introLines.length) introSpeak();
+  else endIntro();
+}
+function endIntro() {
+  if(!intro.active||!intro.started) return;
+  clearTimeout(intro.timer);
+  intro.active=false;
+  dismiss();
+  find('#close').title='Close';find('#close').ariaLabel='Close dialogue';
+  const start=performance.now(),length=reduced.matches?0:1600;
+  const pullBack=now=>{
+    const time=length?clamp((now-start)/length,0,1):1;
+    intro.amount=1-time*time*(3-2*time);
+    applyScale();
+    if(time<1) {requestAnimationFrame(pullBack);return;}
+    aircraft.phase='takeoff';aircraft.phaseTime=0;
+    aircraft.x=airport.runwayEnd-18;aircraft.y=airport.y;aircraft.direction=-1;aircraft.speed=52;aircraft.altitude=8;
+    document.body.classList.remove('intro');
+    world.inert=false;find('header').inert=false;
+    instructions.hidden=false;
+    find('#close-instructions').focus({preventScroll:true});
+  };
+  pullBack(start);
+}
 find('#close-instructions').onclick=()=>{instructions.hidden=true;};
 const gait = [0,1,2,1,0,-1,-2,-1];
 function sprite(canvas,step=0,flip=false,wave=0,clipboard=false,celebrate=false) {
@@ -188,12 +246,20 @@ function sprite(canvas,step=0,flip=false,wave=0,clipboard=false,celebrate=false)
     const arm=level>=16 && (col<5 || col>14);
     const swing=arm&&!reduced.matches?Math.round(stride*(level-15)/8):0;
     if(colors[pixel]) {
+      if(wave>0&&level>=14&&col>14) return;
       brush.fillStyle=colors[pixel];
-      const waving=wave>0&&arm&&col>14;
-      const lift=waving?-5+Math.round(Math.sin(wave+level)*2):0;
-      brush.fillRect(flip?19-col-swing:col+swing,level+bob+lift,1,1);
+      brush.fillRect(flip?19-col-swing:col+swing,level+bob,1,1);
     }
   }));
+  if(wave>0) {
+    // Raised arm: the hand rocks between two positions.
+    const hand=Math.sin(wave*1.4)>0?['..kkk','..kfk','..kfk']:['.kkk.','.kfk.','.kfk.'];
+    [...hand,'kjjjk','jjjk.','jjk..','k....'].forEach((row,level)=>[...row].forEach((pixel,col)=>{
+      if(!colors[pixel]) return;
+      brush.fillStyle=colors[pixel];
+      brush.fillRect(flip?4-col:15+col,10+level,1,1);
+    }));
+  }
   for(const side of [-1,1]) {
     const hip=side<0?5:10;
     const foot=hip+side*Math.abs(stride);
@@ -552,11 +618,13 @@ function paint() {
   const maxX=width>=640?Math.min(640,width/2+40):640-margin;
   const minY=height>=400?Math.max(0,400-height/2-40):Math.min(200,height/2);
   const maxY=height>=400?Math.min(400,height/2+40):Math.max(200,400-height/2);
-  view.x=clamp(view.x,minX,maxX);
-  view.y=clamp(view.y,minY,maxY);
+  if(!intro.amount) {
+    view.x=clamp(view.x,minX,maxX);
+    view.y=clamp(view.y,minY,maxY);
+  }
   if(renderer){
     if(spatial) {
-      const center=172-(view.x-320)*Math.tan(yaw);
+      const center=intro.amount?view.y:172-(view.x-320)*Math.tan(yaw);
       camera.position.set(0,0,500).applyQuaternion(camera.quaternion).add(new THREE.Vector3(view.x,0,center));
     } else camera.position.set(view.x,400,view.y);
     if(!spatial) renderer.render(scene,camera);
@@ -582,7 +650,7 @@ function paint() {
   if(!speech.hidden) {
     const left=clamp(hero.offsetLeft-speech.offsetWidth/2,12,innerWidth-speech.offsetWidth-12);
     const above=hero.offsetTop-hero.offsetHeight-speech.offsetHeight-14;
-    const below=above<85 && hero.offsetTop+speech.offsetHeight+20<innerHeight;
+    const below=!intro.active && above<85 && hero.offsetTop+speech.offsetHeight+20<innerHeight;
     speech.classList.toggle('below',below);
     speech.style.left=left+'px';speech.style.top=(below?hero.offsetTop+14:Math.max(6,above))+'px';
     speech.style.setProperty('--tail',`${hero.offsetLeft-left-10}px`);
@@ -607,13 +675,30 @@ function resize() {
   road.imageSmoothingEnabled=false;
   scale=Math.max(innerWidth/1280,innerHeight/800,Math.min(innerWidth/640,innerHeight/400),Math.min(innerHeight/460,innerWidth/205));
   if(spatial) scale=Math.max(innerWidth/1080,innerHeight/525,Math.min(innerWidth/700,innerHeight/460));
-  world.style.setProperty('--unit',scale+'px');
+  baseScale=scale;
   if(renderer) renderer.setSize(innerWidth,innerHeight,false);
   else {ground.width=innerWidth;ground.height=innerHeight;}
+  applyScale();
+}
+let baseScale;
+function applyScale() {
+  scale=baseScale;
+  if(intro.amount) {
+    // Close-up: the character stands about a quarter of the screen tall, below the speech bubble.
+    intro.zoom=clamp(innerHeight*.26/(28.6*baseScale),1.5,5);
+    const zoom=intro.zoom**intro.amount;
+    const pull=(1/zoom-1)/(1/intro.zoom-1);
+    const lift=innerHeight*.2/(baseScale*intro.zoom)/(spatial?Math.sin(tilt):1);
+    const home={x:320,y:spatial?172:200};
+    scale=baseScale*zoom;
+    view.x=home.x+(player.x-home.x)*pull;
+    view.y=home.y+(player.y-lift-home.y)*pull;
+  }
+  world.style.setProperty('--unit',scale+'px');
   camera.right=innerWidth/(2*scale);camera.left=-camera.right;
   camera.top=innerHeight/(2*scale);camera.bottom=-camera.top;camera.updateProjectionMatrix();
   sites.forEach(site=>{site.style.width=122*scale+'px';site.style.height=(spatial?117:105)*scale+'px';});
-  if(!speech.hidden) view.x=player.x;
+  if(!speech.hidden&&!intro.amount) view.x=player.x;
   paint();
 }
 function dismiss() {
@@ -711,6 +796,7 @@ function speak() {
   paint();tone(720);waveUntil=performance.now()+1400;find('#next').focus({preventScroll:true});
 }
 find('#next').onclick=()=>{
+  if(intro.active) {introNext();return;}
   if(tour.active) {
     if(tour.paused) return;
     if(tour.index===tourStories.length-1){endTour();dismiss();}
@@ -718,7 +804,7 @@ find('#next').onclick=()=>{
   } else if(++page<(destination===6?bonusStory:stories[destination]).length) speak();
   else dismiss();
 };
-find('#close').onclick=dismiss;
+find('#close').onclick=()=>intro.active?endIntro():dismiss();
 const recordPanel=find('#record');
 const topics=recordPanel.querySelectorAll('.topics button');
 function selectTopic(selected) {
@@ -736,6 +822,7 @@ find('#work').onclick=openWork;
 find('#cases').onclick=openWork;
 find('#return').onclick=()=>recordPanel.close();
 document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&intro.active) {endIntro();return;}
   if(event.key==='Escape'&&!recordPanel.open&&!activityDialog.open){
     menu(false);dismiss();
     if(tour.active){endTour();route=[];destination=-1;moving=false;target.hidden=true;}
@@ -939,15 +1026,17 @@ dimension.onclick=()=>{
 };
 window.addEventListener('resize',resize);
 setDimension(!!renderer&&new URLSearchParams(location.search).get('view')==='3d');
-let lastTraffic=performance.now();
+let lastTraffic=performance.now(), posing=false;
 function animateTraffic(now) {
   const elapsed=now-lastTraffic;
   if(elapsed>=1000/30) {
     lastTraffic=now;
-    if(!recordPanel.open&&!activityDialog.open&&!world.inert) {
+    if(!recordPanel.open&&!activityDialog.open&&(!world.inert||intro.started)) {
       advanceAircraft(Math.min(elapsed,100)/1000);
       const waving=now<waveUntil,clipboard=now<clipboardUntil,celebrating=now<celebrateUntil;
       if(waving||clipboard||celebrating) sprite(find('#hero canvas'),0,facingLeft,waving?now/100:0,clipboard,celebrating);
+      else if(posing&&!moving) sprite(find('#hero canvas'),0,facingLeft);
+      posing=waving||clipboard||celebrating;
       drive(Math.min(elapsed,100)/1000,player,honk,now);
       if(!moving) drawTraffic();
     }
